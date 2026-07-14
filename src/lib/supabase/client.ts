@@ -1,18 +1,282 @@
-import { createBrowserClient } from '@supabase/ssr'
-import type { SupabaseClient } from '@supabase/supabase-js'
+'use client';
 
-// Singleton instance — one client shared across the whole browser session.
-// Creating multiple clients causes auth-lock contention ("Lock was released
-// because another request stole it") and intermittent fetch failures.
-let browserClient: SupabaseClient | undefined
+// ============================================================
+// SIMULADOR (MOCK) DO SUPABASE CLIENT
+// ============================================================
+
+const getMockData = (key: string, defaults: any) => {
+  if (typeof window === 'undefined') return defaults;
+  const stored = localStorage.getItem(`mock:${key}`);
+  if (stored) return JSON.parse(stored);
+  localStorage.setItem(`mock:${key}`, JSON.stringify(defaults));
+  return defaults;
+};
+
+const setMockData = (key: string, data: any) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(`mock:${key}`, JSON.stringify(data));
+};
+
+// Dados Mock Iniciais
+const INITIAL_PROFILE = {
+  id: 'p1',
+  full_name: 'Vitor CRM',
+  email: 'vitor@gvitor.com',
+  avatar_url: null,
+  role: 'admin',
+  beta_features: [],
+  account_id: 'a1',
+  account_role: 'owner',
+  is_super_admin: true,
+};
+
+const INITIAL_ACCOUNT = {
+  id: 'a1',
+  name: 'GVitor Sistemas',
+  default_currency: 'BRL',
+};
+
+const INITIAL_WHATSAPP_CONFIG = {
+  id: 'w1',
+  account_id: 'a1',
+  status: 'connected',
+  phone_number_id: '12345',
+  waba_id: '67890',
+  access_token: '••••••••',
+  verify_token: 'verify_token_123',
+};
+
+const INITIAL_AGENT_CONFIG = {
+  id: 'ac1',
+  account_id: 'a1',
+  enabled: true,
+  openrouter_key: '••••••••',
+  model_id: 'google/gemini-flash-2.0',
+  instructions: 'Você é o Vitor, assistente virtual inteligente da GVitor Sistemas. Responda de forma direta e prestativa.',
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+
+const INITIAL_KNOWLEDGE = [
+  { id: 'k1', account_id: 'a1', title: 'Horário de Funcionamento', content: 'Nosso horário de funcionamento é de Segunda a Sexta, das 9h às 18h.', created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+  { id: 'k2', account_id: 'a1', title: 'Suporte CRM', content: 'O suporte técnico do CRM pode ser acionado por WhatsApp ou através do e-mail suporte@gvitor.com.', created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+];
+
+const INITIAL_CONVERSATIONS = [
+  {
+    id: 'c1',
+    account_id: 'a1',
+    user_id: 'u1',
+    contact_id: 'co1',
+    status: 'open',
+    assigned_agent_id: 'u1',
+    last_message_text: 'Qual o horário de funcionamento?',
+    unread_count: 0,
+    agent_paused: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    contact: { id: 'co1', name: 'João Silva', phone: '+55 11 99999-9999' }
+  },
+  {
+    id: 'c2',
+    account_id: 'a1',
+    user_id: 'u1',
+    contact_id: 'co2',
+    status: 'open',
+    assigned_agent_id: null,
+    last_message_text: 'Obrigado pelo retorno!',
+    unread_count: 0,
+    agent_paused: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    contact: { id: 'co2', name: 'Maria Souza', phone: '+55 21 88888-8888' }
+  }
+];
+
+const INITIAL_MESSAGES = [
+  { id: 'm1', conversation_id: 'c1', sender_type: 'customer', content_type: 'text', content_text: 'Olá, tudo bem?', status: 'read', created_at: new Date(Date.now() - 3600000).toISOString() },
+  { id: 'm2', conversation_id: 'c1', sender_type: 'bot', content_type: 'text', content_text: 'Olá! Tudo ótimo. Como posso ajudar você hoje?', status: 'read', created_at: new Date(Date.now() - 3500000).toISOString() },
+  { id: 'm3', conversation_id: 'c1', sender_type: 'customer', content_type: 'text', content_text: 'Qual o horário de funcionamento?', status: 'read', created_at: new Date(Date.now() - 60000).toISOString() }
+];
 
 export function createClient() {
-  if (browserClient) return browserClient
+  return {
+    auth: {
+      getSession: async () => ({
+        data: {
+          session: {
+            user: { id: 'u1', email: 'vitor@gvitor.com' },
+            access_token: 'mock-access-token',
+          }
+        },
+        error: null
+      }),
+      getUser: async () => ({
+        data: {
+          user: { id: 'u1', email: 'vitor@gvitor.com' }
+        },
+        error: null
+      }),
+      signOut: async () => {
+        toast.info('Simulação: SignOut acionado.');
+        return { error: null };
+      },
+      onAuthStateChange: (callback: any) => {
+        // Simula usuário logado imediatamente
+        setTimeout(() => {
+          callback('SIGNED_IN', {
+            user: { id: 'u1', email: 'vitor@gvitor.com' }
+          });
+        }, 10);
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      }
+    },
+    from: (table: string) => {
+      let dataList: any[] = [];
+      let mockKey = '';
 
-  browserClient = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+      switch (table) {
+        case 'profiles':
+          dataList = [getMockData('profiles', INITIAL_PROFILE)];
+          mockKey = 'profiles';
+          break;
+        case 'accounts':
+          dataList = [getMockData('accounts', INITIAL_ACCOUNT)];
+          mockKey = 'accounts';
+          break;
+        case 'whatsapp_config':
+          dataList = [getMockData('whatsapp_config', INITIAL_WHATSAPP_CONFIG)];
+          mockKey = 'whatsapp_config';
+          break;
+        case 'agent_config':
+          const singleConfig = getMockData('agent_config', INITIAL_AGENT_CONFIG);
+          dataList = singleConfig ? [singleConfig] : [];
+          mockKey = 'agent_config';
+          break;
+        case 'agent_knowledge':
+          dataList = getMockData('agent_knowledge', INITIAL_KNOWLEDGE);
+          mockKey = 'agent_knowledge';
+          break;
+        case 'conversations':
+          dataList = getMockData('conversations', INITIAL_CONVERSATIONS);
+          mockKey = 'conversations';
+          break;
+        case 'messages':
+          dataList = getMockData('messages', INITIAL_MESSAGES);
+          mockKey = 'messages';
+          break;
+        default:
+          dataList = [];
+      }
 
-  return browserClient
+      const builder: any = {
+        select: (fields?: string) => builder,
+        eq: (col: string, val: any) => {
+          if (col === 'conversation_id') {
+            dataList = dataList.filter(item => item.conversation_id === val);
+          } else if (col === 'id') {
+            dataList = dataList.filter(item => item.id === val);
+          } else if (col === 'account_id') {
+            // Ignorado no mock
+          }
+          return builder;
+        },
+        order: (col: string, options?: any) => {
+          // Ordenação simples por criados em
+          dataList.sort((a, b) => {
+            const timeA = new Date(a.created_at || 0).getTime();
+            const timeB = new Date(b.created_at || 0).getTime();
+            return options?.ascending ? timeA - timeB : timeB - timeA;
+          });
+          return builder;
+        },
+        limit: (num: number) => {
+          dataList = dataList.slice(0, num);
+          return builder;
+        },
+        maybeSingle: async () => {
+          return { data: dataList[0] || null, error: null };
+        },
+        single: async () => {
+          return { data: dataList[0] || null, error: null };
+        },
+        insert: (payload: any) => {
+          const toInsert = Array.isArray(payload) ? payload : [payload];
+          const newItems = toInsert.map((item, idx) => ({
+            id: `mock-${Date.now()}-${idx}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            ...item
+          }));
+
+          if (mockKey) {
+            const current = mockKey === 'agent_config' ? getMockData(mockKey, INITIAL_AGENT_CONFIG) : getMockData(mockKey, []);
+            if (mockKey === 'agent_config') {
+              setMockData(mockKey, newItems[0]);
+            } else {
+              setMockData(mockKey, [...newItems, ...current]);
+            }
+          }
+          dataList = newItems;
+          return builder;
+        },
+        update: (payload: any) => {
+          if (mockKey) {
+            let current = getMockData(mockKey, []);
+            if (mockKey === 'agent_config') {
+              const updated = { ...current, ...payload, updated_at: new Date().toISOString() };
+              setMockData(mockKey, updated);
+              dataList = [updated];
+            } else if (mockKey === 'conversations') {
+              // Atualiza todos na dataList correspondente
+              const updatedList = current.map((c: any) => {
+                if (dataList.some(d => d.id === c.id)) {
+                  return { ...c, ...payload, updated_at: new Date().toISOString() };
+                }
+                return c;
+              });
+              setMockData(mockKey, updatedList);
+              dataList = updatedList.filter((c: any) => dataList.some(d => d.id === c.id));
+            } else if (mockKey === 'agent_knowledge') {
+              const updatedList = current.map((k: any) => {
+                if (dataList.some(d => d.id === k.id)) {
+                  return { ...k, ...payload, updated_at: new Date().toISOString() };
+                }
+                return k;
+              });
+              setMockData(mockKey, updatedList);
+              dataList = updatedList.filter((k: any) => dataList.some(d => d.id === k.id));
+            }
+          }
+          return builder;
+        },
+        delete: () => {
+          if (mockKey) {
+            const current = getMockData(mockKey, []);
+            const remains = current.filter((item: any) => !dataList.some(d => d.id === item.id));
+            setMockData(mockKey, remains);
+            dataList = [];
+          }
+          return builder;
+        },
+        then: (resolve: any) => {
+          resolve({ data: dataList, error: null });
+        }
+      };
+
+      return builder;
+    },
+    channel: (name: string) => {
+      const channelObj = {
+        on: (event: string, config: any, callback: any) => {
+          return channelObj;
+        },
+        subscribe: () => {
+          return channelObj;
+        }
+      };
+      return channelObj;
+    },
+    removeChannel: () => {}
+  } as any;
 }

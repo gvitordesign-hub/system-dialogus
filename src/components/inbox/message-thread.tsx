@@ -26,6 +26,8 @@ import {
   RefreshCw,
   PanelRightOpen,
   PanelRightClose,
+  Bot,
+  BotOff,
 } from "lucide-react";
 import { format, isToday, isYesterday, differenceInHours } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -172,6 +174,37 @@ export function MessageThread({
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
+  const [togglingAgent, setTogglingAgent] = useState(false);
+
+  const handleToggleAgent = useCallback(async () => {
+    if (!conversation || togglingAgent) return;
+    setTogglingAgent(true);
+
+    const newPausedState = !conversation.agent_paused;
+
+    try {
+      const res = await fetch("/api/agent/toggle-pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: conversation.id,
+          paused: newPausedState,
+        }),
+      });
+
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        throw new Error(payload?.error || `HTTP ${res.status}`);
+      }
+
+      toast.success(newPausedState ? "Agente de IA pausado neste chat" : "Agente de IA reativado neste chat");
+    } catch (err) {
+      console.error("Failed to toggle agent pause state:", err);
+      toast.error("Erro ao alterar estado do agente de IA");
+    } finally {
+      setTogglingAgent(false);
+    }
+  }, [conversation, togglingAgent]);
   // Purely visual spin state for the manual-refresh button. The actual
   // refetch is fire-and-forget through `onRefresh` (which bumps the
   // parent's resyncToken); the 700ms spin is just feedback so the click
@@ -904,6 +937,25 @@ export function MessageThread({
               />
             </button>
           )}
+
+          {/* AI Agent Toggle Button */}
+          <button
+            type="button"
+            onClick={handleToggleAgent}
+            disabled={togglingAgent}
+            aria-label={conversation.agent_paused ? "Ativar Agente de IA" : "Pausar Agente de IA"}
+            title={conversation.agent_paused ? "IA Pausada. Clique para ativar." : "IA Ativa. Clique para pausar."}
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted disabled:opacity-60",
+              conversation.agent_paused ? "text-muted-foreground" : "text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20"
+            )}
+          >
+            {conversation.agent_paused ? (
+              <BotOff className="h-4 w-4" />
+            ) : (
+              <Bot className="h-4 w-4 animate-pulse" />
+            )}
+          </button>
 
           {/* Status dropdown */}
           <DropdownMenu>

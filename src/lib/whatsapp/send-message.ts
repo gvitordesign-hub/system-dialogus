@@ -74,6 +74,7 @@ export interface SendMessageParams {
   /** Structured template params (header/body/buttons). */
   templateMessageParams?: unknown;
   replyToMessageId?: string | null;
+  senderType?: 'agent' | 'bot';
 }
 
 export interface SendMessageResult {
@@ -390,7 +391,7 @@ export async function sendMessageToConversation(
     .from('messages')
     .insert({
       conversation_id: conversationId,
-      sender_type: 'agent',
+      sender_type: params.senderType || 'agent',
       content_type: messageType,
       content_text: contentText || null,
       media_url: mediaUrl || null,
@@ -411,13 +412,20 @@ export async function sendMessageToConversation(
     );
   }
 
+  const isHumanReply = !params.senderType || params.senderType === 'agent';
+  const conversationUpdates: Record<string, any> = {
+    last_message_text: contentText || `[${messageType}]`,
+    last_message_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (isHumanReply) {
+    conversationUpdates.agent_paused = true;
+  }
+
   await db
     .from('conversations')
-    .update({
-      last_message_text: contentText || `[${messageType}]`,
-      last_message_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
+    .update(conversationUpdates)
     .eq('id', conversationId);
 
   // Pause any active Flow run for this contact — the agent stepping in

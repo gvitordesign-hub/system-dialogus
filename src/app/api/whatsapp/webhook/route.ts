@@ -12,6 +12,8 @@ import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
+import { generateAgentResponse } from '@/lib/ai/openrouter'
+import { sendMessageToConversation } from '@/lib/whatsapp/send-message'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -798,6 +800,29 @@ async function processMessage(
     content_type: contentType,
     text: contentText,
   })
+
+  // Disparar o Agente de IA se não consumido por fluxos e se a IA não estiver pausada na conversa
+  const isAgentActive = !conversation.agent_paused;
+  if (!flowConsumed && isAgentActive && inboundText) {
+    try {
+      const replyText = await generateAgentResponse(
+        accountId,
+        conversation.id,
+        inboundText
+      );
+
+      if (replyText) {
+        await sendMessageToConversation(supabaseAdmin(), accountId, {
+          conversationId: conversation.id,
+          messageType: 'text',
+          contentText: replyText,
+          senderType: 'bot', // Salva como 'bot' para não pausar a si mesmo
+        });
+      }
+    } catch (e) {
+      console.error('[webhook] AI Agent response execution failed:', e);
+    }
+  }
 }
 
 async function parseMessageContent(

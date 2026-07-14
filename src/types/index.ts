@@ -159,6 +159,7 @@ export interface Conversation {
   created_at: string;
   updated_at: string;
   contact?: Contact;
+  agent_paused?: boolean;
 }
 
 // ============================================================
@@ -566,4 +567,28 @@ export interface AutomationLog {
   error_message?: string | null;
   created_at: string;
   contact?: Contact;
+}
+
+// ============================================================
+// AI Agent and RAG (migration 029)
+// ============================================================
+
+export interface AgentConfig {
+  id: string;
+  account_id: string;
+  enabled: boolean;
+  openrouter_key?: string;
+  model_id: string;
+  instructions: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentKnowledge {
+  id: string;
+  account_id: string;
+  title: string;
+  content: string;
+  created_at: string;
+  updated_at: string;
 }
