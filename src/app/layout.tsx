@@ -22,8 +22,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "wacrm",
-    template: "%s — wacrm",
+    default: "dialogu.",
+    template: "%s — dialogu.",
   },
   description: "Self-hostable CRM template for WhatsApp.",
   robots: {
@@ -41,8 +41,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#020617",
-  colorScheme: "dark light",
+  themeColor: "#F8FAFC",
+  colorScheme: "light dark",
 };
 
 // Inline boot script — runs before React hydrates so the user's

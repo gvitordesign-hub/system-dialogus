@@ -15,7 +15,7 @@
     "createAccount": "Create account"
   },
   "Sidebar": {
-    "title": "CRM Template for WhatsApp",
+    "title": "dialogu.",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",
@@ -42,13 +42,25 @@
   },
   "Header": {
     "dashboard": "Dashboard",
+    "dashboardDesc": "Overview of your CRM and automations in real time.",
     "inbox": "Inbox",
+    "inboxDesc": "All your WhatsApp conversations in one place.",
     "notifications": "Notifications",
+    "notificationsDesc": "Stay up to date with important events.",
     "contacts": "Contacts",
+    "contactsDesc": "Manage your contacts and customer data.",
     "pipelines": "Pipelines",
+    "pipelinesDesc": "Track deals and opportunities through your pipeline.",
     "broadcasts": "Broadcasts",
+    "broadcastsDesc": "Send WhatsApp template messages to your audience.",
     "automations": "Automations",
+    "automationsDesc": "Automate repetitive tasks and workflows.",
     "settings": "Settings",
+    "settingsDesc": "Configure your account, integrations, and preferences.",
+    "flows": "Flows",
+    "flowsDesc": "Build advanced conversation flows with visual editor.",
+    "aiAgents": "AI Agents",
+    "agentsDesc": "Configure AI-powered agents to respond automatically.",
     "openMenu": "Open menu",
     "openAccountMenu": "Open account menu",
     "defaultUser": "User",
@@ -75,9 +87,13 @@
     },
     "quickActions": {
       "newContact": "New Contact",
+      "newContactDesc": "Add to your CRM",
       "newDeal": "New Deal",
+      "newDealDesc": "Track an opportunity",
       "newBroadcast": "New Broadcast",
-      "newAutomation": "New Automation"
+      "newBroadcastDesc": "Message your audience",
+      "newAutomation": "New Automation",
+      "newAutomationDesc": "Automate a workflow"
     },
     "activityFeed": {
       "title": "Recent Activity",

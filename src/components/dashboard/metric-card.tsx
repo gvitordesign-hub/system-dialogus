@@ -23,14 +23,14 @@ interface MetricCardProps {
 
 export function MetricCard({ title, value, icon: Icon, delta, subtitle }: MetricCardProps) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="group rounded-2xl border border-border/60 bg-card p-6 shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-start justify-between">
         <p className="text-sm font-medium text-muted-foreground">{title}</p>
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-          <Icon className="h-4 w-4" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+          <Icon className="h-5 w-5 stroke-[1.75]" />
         </div>
       </div>
-      <p className="mt-3 text-[28px] leading-none font-bold tabular-nums text-foreground">
+      <p className="mt-4 text-3xl font-semibold tabular-nums text-foreground leading-none">
         {value}
       </p>
       {delta ? <DeltaRow sign={delta.sign} label={delta.label} /> : subtitle ? (
@@ -41,16 +41,24 @@ export function MetricCard({ title, value, icon: Icon, delta, subtitle }: Metric
 }
 
 function DeltaRow({ sign, label }: { sign: number; label: string }) {
+  const isPositive = sign > 0
+  const isNegative = sign < 0
   const tone =
-    sign > 0
-      ? 'text-primary'
-      : sign < 0
-      ? 'text-red-400'
+    isPositive
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : isNegative
+      ? 'text-red-500 dark:text-red-400'
       : 'text-muted-foreground'
-  const Arrow = sign > 0 ? ArrowUp : sign < 0 ? ArrowDown : Minus
+  const bgTone =
+    isPositive
+      ? 'bg-emerald-50 dark:bg-emerald-500/10'
+      : isNegative
+      ? 'bg-red-50 dark:bg-red-500/10'
+      : 'bg-muted'
+  const Arrow = isPositive ? ArrowUp : isNegative ? ArrowDown : Minus
   return (
-    <div className={cn('mt-2 flex items-center gap-1 text-sm', tone)}>
-      <Arrow className="h-4 w-4" aria-hidden />
+    <div className={cn('mt-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold', tone, bgTone)}>
+      <Arrow className="h-3 w-3" aria-hidden />
       <span className="tabular-nums">{label}</span>
     </div>
   )

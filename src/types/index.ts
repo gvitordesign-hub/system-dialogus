@@ -627,7 +627,6 @@ export interface AutomationLog {
 }
 
 // ============================================================
-<<<<<<< HEAD
 // AI Agent and RAG (migration 029)
 // ============================================================
 
@@ -647,7 +646,10 @@ export interface AgentKnowledge {
   account_id: string;
   title: string;
   content: string;
-=======
+  created_at: string;
+  updated_at: string;
+}
+
 // Quick replies — reusable snippets (migration 035)
 // ============================================================
 
@@ -665,7 +667,6 @@ export interface QuickReply {
   content_text?: string | null;
   /** Set when `kind === 'interactive'`. */
   interactive_payload?: InteractiveMessagePayload | null;
->>>>>>> origin/main
   created_at: string;
   updated_at: string;
 }

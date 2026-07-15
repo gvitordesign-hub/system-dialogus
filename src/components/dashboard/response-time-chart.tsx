@@ -47,8 +47,8 @@ export function ResponseTimeChart({
     })) ?? []
 
   return (
-    <section className="rounded-xl border border-border bg-card">
-      <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+    <section className="rounded-2xl border border-border/60 bg-card shadow-sm">
+      <header className="flex items-center justify-between gap-3 border-b border-border/60 px-6 py-4">
         <div>
           <h2 className="text-sm font-semibold text-foreground">
             {t('title')}
@@ -59,7 +59,7 @@ export function ResponseTimeChart({
         </div>
         <div className="flex items-center gap-3 text-right text-xs">
           {thresholdMinutes > 0 && (
-            <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-medium text-rose-300 tabular-nums">
+            <span className="rounded-full border border-rose-500/40 bg-rose-50 px-2.5 py-1 font-semibold text-rose-600 tabular-nums dark:bg-rose-500/10 dark:text-rose-400">
               {t('target', { minutes: thresholdMinutes })}
             </span>
           )}

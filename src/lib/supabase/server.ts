@@ -1,3 +1,6 @@
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+
 // ============================================================
 // SIMULADOR (MOCK) DO SUPABASE SERVER CLIENT
 // ============================================================
@@ -31,6 +34,31 @@ const INITIAL_WHATSAPP_CONFIG = {
 };
 
 export async function createClient() {
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('mock')) {
+    const cookieStore = await cookies()
+    return createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      {
+        cookies: {
+          getAll() {
+            return cookieStore.getAll()
+          },
+          setAll(cookiesToSet) {
+            try {
+              cookiesToSet.forEach(({ name, value, options }) =>
+                cookieStore.set(name, value, options)
+              )
+            } catch {
+              // The `setAll` method was called from a Server Component.
+              // This can be ignored if you have middleware refreshing sessions.
+            }
+          },
+        },
+      }
+    )
+  }
+
   return {
     auth: {
       getSession: async () => ({
@@ -45,6 +73,20 @@ export async function createClient() {
       getUser: async () => ({
         data: {
           user: { id: 'u1', email: 'vitor@gvitor.com' }
+        },
+        error: null
+      }),
+      signInWithPassword: async ({ email, password }: any) => ({
+        data: {
+          user: { id: 'u1', email: email || 'vitor@gvitor.com' },
+          session: { access_token: 'mock-access-token' }
+        },
+        error: null
+      }),
+      signUp: async ({ email, password }: any) => ({
+        data: {
+          user: { id: 'u1', email: email || 'vitor@gvitor.com' },
+          session: { access_token: 'mock-access-token' }
         },
         error: null
       }),

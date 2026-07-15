@@ -11,9 +11,10 @@ import {
   Activity, 
   Settings as SettingsIcon 
 } from 'lucide-react'
+import { DialoguLogo } from '@/components/ui/dialogu-logo'
 
 export const metadata = {
-  title: 'WACRM - Super Admin Panel',
+  title: 'dialogu. - Super Admin Panel',
   robots: {
     index: false,
     follow: false,
@@ -36,11 +37,9 @@ export default async function AdminLayout({
       <aside className="hidden md:flex w-64 flex-col border-r bg-card">
         {/* Header/Logo */}
         <div className="flex h-16 items-center px-6 border-b gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
+          <DialoguLogo className="h-7 w-7" />
           <div>
-            <h1 className="font-bold text-sm leading-tight">WACRM</h1>
+            <h1 className="font-bold text-sm leading-tight">dialogu.</h1>
             <span className="text-xs text-muted-foreground font-semibold">Super Admin</span>
           </div>
         </div>

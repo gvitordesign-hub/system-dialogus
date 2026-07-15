@@ -1,4 +1,6 @@
-'use client';
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { toast } from 'sonner';
 
 // ============================================================
 // SIMULADOR (MOCK) DO SUPABASE CLIENT
@@ -99,7 +101,18 @@ const INITIAL_MESSAGES = [
   { id: 'm3', conversation_id: 'c1', sender_type: 'customer', content_type: 'text', content_text: 'Qual o horário de funcionamento?', status: 'read', created_at: new Date(Date.now() - 60000).toISOString() }
 ];
 
+let browserClient: SupabaseClient | undefined;
+
 export function createClient() {
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('mock')) {
+    if (browserClient) return browserClient;
+    browserClient = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    );
+    return browserClient;
+  }
+
   return {
     auth: {
       getSession: async () => ({
@@ -117,6 +130,26 @@ export function createClient() {
         },
         error: null
       }),
+      signInWithPassword: async ({ email, password }: any) => {
+        toast.success(`Entrando como ${email}`);
+        return {
+          data: {
+            user: { id: 'u1', email: email || 'vitor@gvitor.com' },
+            session: { access_token: 'mock-access-token' }
+          },
+          error: null
+        };
+      },
+      signUp: async ({ email, password }: any) => {
+        toast.success(`Conta criada para ${email}`);
+        return {
+          data: {
+            user: { id: 'u1', email: email || 'vitor@gvitor.com' },
+            session: { access_token: 'mock-access-token' }
+          },
+          error: null
+        };
+      },
       signOut: async () => {
         toast.info('Simulação: SignOut acionado.');
         return { error: null };
