@@ -38,6 +38,13 @@ interface Profile {
   is_super_admin?: boolean;
 }
 
+export interface AccountBranding {
+  account_id: string;
+  brand_name: string | null;
+  accent_theme: string | null;
+  logo_url: string | null;
+}
+
 interface AccountSummary {
   id: string;
   name: string;
@@ -49,12 +56,6 @@ interface AccountSummary {
 interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
-  /**
-   * Session-level loading. Flips to false as soon as we know whether
-   * a user is signed in, *without* waiting for the profile row. Use
-   * this for chrome (sidebar / header) that can render with just the
-   * user object.
-   */
   loading: boolean;
   /**
    * Profile-row loading. Stays true until `fetchProfile` settles
@@ -69,6 +70,8 @@ interface AuthContextValue {
    *  the settings form so header/sidebar reflect the change without a
    *  full page reload. */
   refreshProfile: () => Promise<void>;
+  branding: AccountBranding | null;
+  refreshBranding: () => Promise<void>;
 
   // ----------------------------------------------------------
   // Account-scoped context (added by the account-sharing series)
@@ -117,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [account, setAccount] = useState<AccountSummary | null>(null);
+  const [branding, setBranding] = useState<AccountBranding | null>(null);
   const [loading, setLoading] = useState(true);
   // Tracked separately from `loading`. The session settles fast (one
   // local cookie read); the profile fetch crosses the network and
@@ -213,6 +217,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           is_super_admin: !!data.is_super_admin,
         });
         setAccount(accountRow);
+
+        // Fetch Branding
+        if (data.account_id) {
+          const { data: brandingData, error: brandingErr } = await supabase
+            .from("account_branding")
+            .select("*")
+            .eq("account_id", data.account_id)
+            .maybeSingle();
+          if (brandingErr) {
+            console.error("[AuthProvider] fetchBranding error:", brandingErr);
+          } else if (brandingData) {
+            setBranding(brandingData);
+          }
+        }
       } else {
         lastFetchedUserIdRef.current = null;
       }
@@ -313,6 +331,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await fetchProfile(user.id);
   }, [user?.id, fetchProfile]);
 
+  const refreshBranding = useCallback(async () => {
+    if (!profile?.account_id) return;
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("account_branding")
+      .select("*")
+      .eq("account_id", profile.account_id)
+      .maybeSingle();
+    if (data) {
+      setBranding(data);
+      if (typeof window !== 'undefined' && data.accent_theme) {
+        document.documentElement.dataset.theme = data.accent_theme;
+      }
+    }
+  }, [profile?.account_id]);
+
   // Derive the role booleans once per profile change rather than on
   // every consumer render. Cheap regardless, but the memo also gives
   // each derived value a stable identity for React.memo / useEffect
@@ -344,6 +378,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshProfile,
         account,
         defaultCurrency: account?.default_currency ?? DEFAULT_CURRENCY,
+        branding,
+        refreshBranding,
         ...derived,
       }}
     >
@@ -372,6 +408,8 @@ export function useAuth(): AuthContextValue {
         window.location.href = "/login";
       },
       refreshProfile: async () => {},
+      branding: null,
+      refreshBranding: async () => {},
       account: null,
       defaultCurrency: DEFAULT_CURRENCY,
       accountId: null,

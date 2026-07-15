@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { 
   Building2, 
@@ -341,6 +342,14 @@ export default function AdminAccountsPage() {
                         Desconectado
                       </span>
                     )}
+                  </div>
+
+                  <div className="pt-3 border-t flex justify-end">
+                    <Link href={`/admin/accounts/${acc.id}`}>
+                      <Button variant="outline" size="sm" className="text-xs h-8">
+                        Gerenciar Cliente
+                      </Button>
+                    </Link>
                   </div>
                 </CardContent>
               </Card>

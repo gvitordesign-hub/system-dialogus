@@ -36,6 +36,25 @@ const INITIAL_ACCOUNT = {
   id: 'a1',
   name: 'GVitor Sistemas',
   default_currency: 'BRL',
+  slug: 'gvitor',
+  plan_id: '4b18c650-705a-4467-bc1a-5b1234567890',
+  status: 'active',
+  trial_ends_at: null,
+  stripe_customer_id: null,
+  stripe_subscription_id: null,
+};
+
+const INITIAL_PLANS = [
+  { id: '4b18c650-705a-4467-bc1a-5b1234567890', name: 'Starter', price: 49.00, currency: 'BRL', interval: 'month', features: ['contacts:1000', 'users:3', 'integrations:1'] },
+  { id: '5c29d760-816b-5578-cd2b-6b2345678901', name: 'Pro', price: 149.00, currency: 'BRL', interval: 'month', features: ['contacts:10000', 'users:10', 'integrations:3', 'ai_agent:true'] },
+  { id: '6d3ae870-927c-6689-de3c-7c3456789012', name: 'Enterprise', price: 299.00, currency: 'BRL', interval: 'month', features: ['contacts:999999', 'users:99', 'integrations:99', 'ai_agent:true', 'whitelabel:true'] },
+];
+
+const INITIAL_ACCOUNT_BRANDING = {
+  account_id: 'a1',
+  brand_name: 'GVitor Sistemas',
+  accent_theme: 'violet',
+  logo_url: null,
 };
 
 const INITIAL_WHATSAPP_CONFIG = {
@@ -174,8 +193,18 @@ export function createClient() {
           mockKey = 'profiles';
           break;
         case 'accounts':
-          dataList = [getMockData('accounts', INITIAL_ACCOUNT)];
+          const accountsVal = getMockData('accounts', [INITIAL_ACCOUNT]);
+          dataList = Array.isArray(accountsVal) ? accountsVal : [accountsVal];
           mockKey = 'accounts';
+          break;
+        case 'plans':
+          dataList = getMockData('plans', INITIAL_PLANS);
+          mockKey = 'plans';
+          break;
+        case 'account_branding':
+          const brandingVal = getMockData('account_branding', [INITIAL_ACCOUNT_BRANDING]);
+          dataList = Array.isArray(brandingVal) ? brandingVal : [brandingVal];
+          mockKey = 'account_branding';
           break;
         case 'whatsapp_config':
           dataList = [getMockData('whatsapp_config', INITIAL_WHATSAPP_CONFIG)];
@@ -260,6 +289,24 @@ export function createClient() {
               const updated = { ...current, ...payload, updated_at: new Date().toISOString() };
               setMockData(mockKey, updated);
               dataList = [updated];
+            } else if (mockKey === 'accounts') {
+              const updatedList = (Array.isArray(current) ? current : [current]).map((a: any) => {
+                if (dataList.some(d => d.id === a.id)) {
+                  return { ...a, ...payload, updated_at: new Date().toISOString() };
+                }
+                return a;
+              });
+              setMockData(mockKey, updatedList);
+              dataList = updatedList.filter((a: any) => dataList.some(d => d.id === a.id));
+            } else if (mockKey === 'account_branding') {
+              const updatedList = (Array.isArray(current) ? current : [current]).map((b: any) => {
+                if (dataList.some(d => d.account_id === b.account_id)) {
+                  return { ...b, ...payload, updated_at: new Date().toISOString() };
+                }
+                return b;
+              });
+              setMockData(mockKey, updatedList);
+              dataList = updatedList.filter((b: any) => dataList.some(d => d.account_id === b.account_id));
             } else if (mockKey === 'conversations') {
               // Atualiza todos na dataList correspondente
               const updatedList = current.map((c: any) => {

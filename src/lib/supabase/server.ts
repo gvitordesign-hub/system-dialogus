@@ -21,6 +21,25 @@ const INITIAL_ACCOUNT = {
   id: 'a1',
   name: 'GVitor Sistemas',
   default_currency: 'BRL',
+  slug: 'gvitor',
+  plan_id: '4b18c650-705a-4467-bc1a-5b1234567890',
+  status: 'active',
+  trial_ends_at: null,
+  stripe_customer_id: null,
+  stripe_subscription_id: null,
+};
+
+const INITIAL_PLANS = [
+  { id: '4b18c650-705a-4467-bc1a-5b1234567890', name: 'Starter', price: 49.00, currency: 'BRL', interval: 'month', features: ['contacts:1000', 'users:3', 'integrations:1'] },
+  { id: '5c29d760-816b-5578-cd2b-6b2345678901', name: 'Pro', price: 149.00, currency: 'BRL', interval: 'month', features: ['contacts:10000', 'users:10', 'integrations:3', 'ai_agent:true'] },
+  { id: '6d3ae870-927c-6689-de3c-7c3456789012', name: 'Enterprise', price: 299.00, currency: 'BRL', interval: 'month', features: ['contacts:999999', 'users:99', 'integrations:99', 'ai_agent:true', 'whitelabel:true'] },
+];
+
+const INITIAL_ACCOUNT_BRANDING = {
+  account_id: 'a1',
+  brand_name: 'GVitor Sistemas',
+  accent_theme: 'violet',
+  logo_url: null,
 };
 
 const INITIAL_WHATSAPP_CONFIG = {
@@ -100,6 +119,12 @@ export async function createClient() {
           break;
         case 'accounts':
           dataList = [INITIAL_ACCOUNT];
+          break;
+        case 'plans':
+          dataList = INITIAL_PLANS;
+          break;
+        case 'account_branding':
+          dataList = [INITIAL_ACCOUNT_BRANDING];
           break;
         case 'whatsapp_config':
           dataList = [INITIAL_WHATSAPP_CONFIG];

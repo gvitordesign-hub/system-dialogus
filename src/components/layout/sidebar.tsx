@@ -118,7 +118,7 @@ import { useTranslations } from "next-intl";
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
-  const { profile, profileLoading, account, accountRole, signOut } = useAuth();
+  const { profile, profileLoading, account, accountRole, signOut, branding } = useAuth();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
   // Only surface the account-name strip when it actually carries
@@ -190,11 +190,15 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-5">
           <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/15">
-              <DialoguLogo className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/15 overflow-hidden">
+              {branding?.logo_url ? (
+                <img src={branding.logo_url} alt="Logo" className="h-full w-full object-cover" />
+              ) : (
+                <DialoguLogo className="h-5 w-5" />
+              )}
             </div>
-            <span className="text-[15px] font-semibold tracking-tight text-foreground">
-              {t("title")}
+            <span className="text-[15px] font-semibold tracking-tight text-foreground truncate max-w-[150px]">
+              {branding?.brand_name || account?.name || t("title")}
             </span>
           </Link>
           <button

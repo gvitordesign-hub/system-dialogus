@@ -19,6 +19,7 @@ import { FieldsAndTagsPanel } from '@/components/settings/fields-and-tags-panel'
 import { DealsSettings } from '@/components/settings/deals-settings';
 import { MembersTab } from '@/components/settings/members-tab';
 import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
+import { BrandingPanel } from '@/components/settings/branding-panel';
 import {
   resolveSection,
   type SettingsSection,
@@ -59,6 +60,7 @@ export default function SettingsPage() {
     profile: <ProfileForm />,
     security: <SecurityPanel />,
     appearance: <AppearancePanel />,
+    branding: <BrandingPanel />,
     whatsapp: <WhatsAppConfig />,
     agents: <AgentSettings />,
     templates: <TemplateManager />,
