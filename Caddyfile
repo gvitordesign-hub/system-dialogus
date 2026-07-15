@@ -1,19 +1,6 @@
 dialogu.app, *.dialogu.app {
-    # Route all traffic to the Next.js frontend application
-    reverse_proxy wacrm-app:3000
-
-    # Log configuration
-    log {
-        output file /var/log/caddy/access.log {
-            roll_size 10mb
-            roll_keep 5
-        }
+    reverse_proxy app:3000
+    tls {
+        dns cloudflare {env.CF_API_TOKEN}
     }
-
-    # SSL configuration
-    # Note: Wildcard certificates (*.dialogu.app) require DNS-01 challenge.
-    # If using Cloudflare or Registry.br, you should build Caddy with the corresponding plugin and uncomment:
-    # tls {
-    #     dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-    # }
 }
