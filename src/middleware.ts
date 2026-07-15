@@ -35,31 +35,30 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // 1. EXTRACT SUBDOMAIN
-  const host = request.headers.get('host') || ''
-  const hostname = host.split(':')[0]
-  
-  let subdomain = ''
-  const rootDomains = ['dialogu.app', 'localhost', '127.0.0.1']
-  
-  if (!rootDomains.includes(hostname)) {
-    const parts = hostname.split('.')
-    if (parts.length > 2) {
-      subdomain = parts[0]
-    } else if (parts.length === 2 && hostname.endsWith('.localhost')) {
-      subdomain = parts[0]
-    }
+  // ============================================================
+  // SUBDOMAIN RESOLUTION
+  // ============================================================
+  const hostname = request.nextUrl.hostname
+  const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || 'dialogu.app'
+  const isLocalDev = hostname.includes('localhost') || hostname.includes('127.0.0.1')
+
+  let subdomain: string | null = null
+
+  if (!isLocalDev && hostname !== baseDomain && hostname !== `www.${baseDomain}`) {
+    subdomain = hostname.replace(`.${baseDomain}`, '')
+  } else if (isLocalDev && hostname.endsWith('.localhost')) {
+    subdomain = hostname.replace('.localhost', '')
   }
 
-  // Define clean helper to build absolute URLs for redirects
-  const getAbsoluteUrl = (sub: string, path: string) => {
+  // Helper to build absolute redirect URLs
+  const getAbsoluteUrl = (sub: string | null, path: string) => {
     const url = request.nextUrl.clone()
     const proto = request.headers.get('x-forwarded-proto') || 'http'
-    const port = host.split(':')[1] ? `:${host.split(':')[1]}` : ''
+    const hostHeader = request.headers.get('host') || ''
+    const port = hostHeader.split(':')[1] ? `:${hostHeader.split(':')[1]}` : ''
     
     let baseHost = hostname
-    // Strip existing subdomain if any
-    if (subdomain) {
+    if (subdomain && hostname.startsWith(`${subdomain}.`)) {
       baseHost = hostname.replace(`${subdomain}.`, '')
     }
     
@@ -68,62 +67,47 @@ export async function middleware(request: NextRequest) {
     return url
   }
 
-  // 2. ROUTING LOGIC BY SUBDOMAIN
-  if (subdomain === 'admin') {
-    // If accessing admin subdomain, rewrite route internally to /admin
-    if (!request.nextUrl.pathname.startsWith('/admin')) {
-      const url = request.nextUrl.clone()
-      url.pathname = `/admin${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`
-      return withRefreshedCookies(NextResponse.rewrite(url))
-    }
-  } else if (subdomain && subdomain !== 'www') {
-    // Fetch account slug details
-    let accountId = ''
-    let accountStatus = 'active'
-    let accountExists = false
+  // Se for subdomínio de tenant (não admin, não domínio base, não www)
+  if (subdomain && subdomain !== 'admin' && subdomain !== 'www') {
+    let account: any = null
 
     if (isMockMode) {
       if (subdomain === 'gvitor') {
-        accountId = 'a1'
-        accountStatus = 'active'
-        accountExists = true
+        account = { id: 'a1', slug: 'gvitor', status: 'active' }
       }
     } else {
       try {
         const { data } = await supabase
           .from('accounts')
-          .select('id, status')
+          .select('id, slug, status')
           .eq('slug', subdomain)
           .maybeSingle()
-        if (data) {
-          accountId = data.id
-          accountStatus = data.status
-          accountExists = true
-        }
+        account = data
       } catch (err) {
         console.error('Error fetching subdomain account:', err)
       }
     }
 
-    if (!accountExists) {
-      // Redirect to landing page if subdomain doesn't exist
-      return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl('', '/')))
+    if (!account || account.status === 'suspended') {
+      return NextResponse.rewrite(new URL('/404', request.url))
     }
 
-    // Handle Suspended Accounts
-    if (accountStatus === 'suspended') {
-      if (!request.nextUrl.pathname.startsWith('/billing-suspended') && !request.nextUrl.pathname.startsWith('/api')) {
-        return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl(subdomain, '/billing-suspended')))
-      }
-    } else {
-      // If not suspended, do not allow staying on suspended page
-      if (request.nextUrl.pathname.startsWith('/billing-suspended')) {
-        return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl(subdomain, '/dashboard')))
-      }
-    }
+    const headers = new Headers(request.headers)
+    headers.set('x-account-id', account.id)
+    headers.set('x-account-slug', account.slug)
+    
+    const response = NextResponse.next({
+      request: { headers: headers },
+    })
+
+    // Copy refreshed cookies
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      response.cookies.set(cookie)
+    })
+    supabaseResponse = response
 
     // Verify user membership matches subdomain (Skip for Super Admins)
-    if (user && accountExists) {
+    if (user) {
       let userAccountId = ''
       let isSuperAdmin = false
 
@@ -142,8 +126,7 @@ export async function middleware(request: NextRequest) {
         }
       }
 
-      if (!isSuperAdmin && userAccountId !== accountId) {
-        // User logged in but belongs to another subdomain. Redirect them to their own
+      if (!isSuperAdmin && userAccountId !== account.id) {
         if (isMockMode) {
           return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl('gvitor', '/dashboard')))
         } else {
@@ -155,7 +138,6 @@ export async function middleware(request: NextRequest) {
           if (userAccount?.slug) {
             return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl(userAccount.slug, '/dashboard')))
           } else {
-            // No account associated, redirect to logout / root
             const url = request.nextUrl.clone()
             url.pathname = '/login'
             return withRefreshedCookies(NextResponse.redirect(url))
@@ -163,26 +145,25 @@ export async function middleware(request: NextRequest) {
         }
       }
     }
-
-    // Inject subdomain & account context into headers
-    const requestHeaders = new Headers(request.headers)
-    requestHeaders.set('x-account-slug', subdomain)
-    requestHeaders.set('x-account-id', accountId)
-
-    const response = NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      }
-    })
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      response.cookies.set(cookie)
-    })
-    return response
   }
 
-  // 3. SECURE PAGES & AUTHORIZATION
+  // Rewrite /admin subdomain queries internally
+  if (subdomain === 'admin') {
+    if (!request.nextUrl.pathname.startsWith('/admin')) {
+      const url = request.nextUrl.clone()
+      url.pathname = `/admin${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`
+      return withRefreshedCookies(NextResponse.rewrite(url))
+    }
+  }
+
+  // SECURE PAGES & AUTHORIZATION
   // Check if pathname starts with admin
   if (request.nextUrl.pathname.startsWith('/admin')) {
+    // If not using admin subdomain, redirect to admin.domain
+    if (subdomain !== 'admin') {
+      return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl('admin', '/')))
+    }
+
     if (!user) {
       const url = request.nextUrl.clone()
       url.pathname = '/login'
@@ -244,7 +225,6 @@ export async function middleware(request: NextRequest) {
         return withRefreshedCookies(NextResponse.redirect(getAbsoluteUrl(userSlug, '/dashboard')))
       }
     } else {
-      // Fallback if no slug exists yet
       const url = request.nextUrl.clone()
       url.pathname = '/dashboard'
       return withRefreshedCookies(NextResponse.redirect(url))

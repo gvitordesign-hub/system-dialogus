@@ -285,7 +285,7 @@ export default function AdminAccountDetailPage({ params }: AdminAccountDetailPag
                 <div>
                   <span className="text-xs text-muted-foreground font-semibold">Preço Mensal</span>
                   <p className="text-sm font-medium">
-                    {selectedPlanObj?.price ? `R$ ${selectedPlanObj.price} / mês` : 'Gratuito'}
+                    {selectedPlanObj?.price_cents ? `R$ ${(selectedPlanObj.price_cents / 100).toFixed(2)} / mês` : 'Gratuito'}
                   </p>
                 </div>
               </div>
@@ -328,7 +328,7 @@ export default function AdminAccountDetailPage({ params }: AdminAccountDetailPag
                       )}
                     >
                       <span className="text-sm">{p.name}</span>
-                      <span className="text-xs text-muted-foreground font-normal mt-1">R$ {p.price}/mês</span>
+                      <span className="text-xs text-muted-foreground font-normal mt-1">R$ ${(p.price_cents / 100).toFixed(2)}/mês</span>
                       {isCurrent && <Check className="h-3 w-3 mt-1 text-primary" />}
                     </button>
                   )

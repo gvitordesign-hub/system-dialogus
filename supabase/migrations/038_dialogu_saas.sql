@@ -1,5 +1,5 @@
 -- ============================================================
--- 038_saas_schema.sql — SaaS Subscription plans and White-label branding
+-- 038_dialogu_saas.sql — SaaS Subscription plans and White-label branding
 --
 -- Introduces plan constraints, account branding and extends the
 -- accounts table with Stripe metrics and slug.
@@ -8,11 +8,17 @@
 -- 1. CREATE PLANS TABLE
 CREATE TABLE IF NOT EXISTS public.plans (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  name TEXT NOT NULL UNIQUE,
-  price NUMERIC(10, 2) NOT NULL,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  price_cents INTEGER NOT NULL DEFAULT 0,
   currency TEXT NOT NULL DEFAULT 'BRL',
-  interval TEXT NOT NULL DEFAULT 'month',
-  features JSONB DEFAULT '[]'::jsonb,
+  billing_interval TEXT NOT NULL DEFAULT 'monthly' CHECK (billing_interval IN ('monthly', 'yearly')),
+  max_contacts INTEGER NOT NULL DEFAULT 500,
+  max_team_members INTEGER NOT NULL DEFAULT 3,
+  max_messages_month INTEGER NOT NULL DEFAULT 5000,
+  features JSONB NOT NULL DEFAULT '[]'::jsonb,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  position INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -20,21 +26,22 @@ CREATE TABLE IF NOT EXISTS public.plans (
 -- Enable RLS and add policies
 ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS plans_select ON public.plans;
-CREATE POLICY plans_select ON public.plans FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS plans_public_read ON public.plans;
+CREATE POLICY plans_public_read ON public.plans FOR SELECT USING (true);
 
-DROP POLICY IF EXISTS plans_super_admin_all ON public.plans;
-CREATE POLICY plans_super_admin_all ON public.plans FOR ALL USING (public.is_super_admin());
+DROP POLICY IF EXISTS plans_sa_write ON public.plans;
+CREATE POLICY plans_sa_write ON public.plans FOR ALL USING (public.is_super_admin());
 
 DROP TRIGGER IF EXISTS set_updated_at ON public.plans;
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.plans
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- 2. SEED DEFAULT PLANS
-INSERT INTO public.plans (id, name, price, interval, features) VALUES
-  ('4b18c650-705a-4467-bc1a-5b1234567890', 'Starter', 49.00, 'month', '["contacts:1000", "users:3", "integrations:1"]'::jsonb),
-  ('5c29d760-816b-5578-cd2b-6b2345678901', 'Pro', 149.00, 'month', '["contacts:10000", "users:10", "integrations:3", "ai_agent:true"]'::jsonb),
-  ('6d3ae870-927c-6689-de3c-7c3456789012', 'Enterprise', 299.00, 'month', '["contacts:999999", "users:99", "integrations:99", "ai_agent:true", "whitelabel:true"]'::jsonb)
+INSERT INTO public.plans (id, name, slug, price_cents, max_contacts, max_team_members, max_messages_month, features, position)
+VALUES
+  ('4b18c650-705a-4467-bc1a-5b1234567890', 'Starter', 'starter', 4900, 500, 3, 5000, '["inbox","contacts","pipelines"]'::jsonb, 1),
+  ('5c29d760-816b-5578-cd2b-6b2345678901', 'Pro', 'pro', 14900, 5000, 10, 50000, '["inbox","contacts","pipelines","ai_agent","broadcasts","flows"]'::jsonb, 2),
+  ('6d3ae870-927c-6689-de3c-7c3456789012', 'Enterprise', 'enterprise', 29900, 999999, 99, 9999999, '["inbox","contacts","pipelines","ai_agent","broadcasts","flows","whitelabel"]'::jsonb, 3)
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. EXTEND ACCOUNTS TABLE

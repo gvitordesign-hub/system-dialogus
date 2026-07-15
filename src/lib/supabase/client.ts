@@ -45,9 +45,9 @@ const INITIAL_ACCOUNT = {
 };
 
 const INITIAL_PLANS = [
-  { id: '4b18c650-705a-4467-bc1a-5b1234567890', name: 'Starter', price: 49.00, currency: 'BRL', interval: 'month', features: ['contacts:1000', 'users:3', 'integrations:1'] },
-  { id: '5c29d760-816b-5578-cd2b-6b2345678901', name: 'Pro', price: 149.00, currency: 'BRL', interval: 'month', features: ['contacts:10000', 'users:10', 'integrations:3', 'ai_agent:true'] },
-  { id: '6d3ae870-927c-6689-de3c-7c3456789012', name: 'Enterprise', price: 299.00, currency: 'BRL', interval: 'month', features: ['contacts:999999', 'users:99', 'integrations:99', 'ai_agent:true', 'whitelabel:true'] },
+  { id: '4b18c650-705a-4467-bc1a-5b1234567890', name: 'Starter', slug: 'starter', price_cents: 4900, currency: 'BRL', billing_interval: 'monthly', max_contacts: 500, max_team_members: 3, max_messages_month: 5000, features: ['inbox', 'contacts', 'pipelines'], is_active: true, position: 1 },
+  { id: '5c29d760-816b-5578-cd2b-6b2345678901', name: 'Pro', slug: 'pro', price_cents: 14900, currency: 'BRL', billing_interval: 'monthly', max_contacts: 5000, max_team_members: 10, max_messages_month: 50000, features: ['inbox', 'contacts', 'pipelines', 'ai_agent', 'broadcasts', 'flows'], is_active: true, position: 2 },
+  { id: '6d3ae870-927c-6689-de3c-7c3456789012', name: 'Enterprise', slug: 'enterprise', price_cents: 29900, currency: 'BRL', billing_interval: 'monthly', max_contacts: 999999, max_team_members: 99, max_messages_month: 9999999, features: ['inbox', 'contacts', 'pipelines', 'ai_agent', 'broadcasts', 'flows', 'whitelabel'], is_active: true, position: 3 },
 ];
 
 const INITIAL_ACCOUNT_BRANDING = {

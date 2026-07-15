@@ -18,6 +18,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Parâmetros obrigatórios ausentes.' }, { status: 400 })
     }
 
+    const slug = accountName
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, '')
+      .replace(/\s+/g, '-')
+      .slice(0, 60)
+
     const isMockMode = process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('mock-project') || !process.env.SUPABASE_SERVICE_ROLE_KEY
 
     if (isMockMode) {
@@ -33,6 +39,7 @@ export async function POST(request: Request) {
           id: newAccountId,
           name: accountName,
           owner_user_id: newUserId,
+          slug: slug,
           created_at: new Date().toISOString()
         }
       })
@@ -61,7 +68,8 @@ export async function POST(request: Request) {
       .from('accounts')
       .insert({
         name: accountName,
-        owner_user_id: userData.user.id
+        owner_user_id: userData.user.id,
+        slug: slug
       })
       .select()
       .single()
