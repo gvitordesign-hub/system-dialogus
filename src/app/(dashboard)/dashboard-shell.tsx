@@ -11,7 +11,7 @@ import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
-function DashboardShellInner({ children }: { children: React.ReactNode }) {
+function DashboardShellInner({ children, brandName }: { children: React.ReactNode; brandName: string }) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -36,7 +36,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               <div className="h-3 w-3 rounded-full bg-primary/30" />
             </div>
           </div>
-          <p className="text-sm font-medium text-muted-foreground">Loading dialogu.</p>
+          <p className="text-sm font-medium text-muted-foreground">Loading {brandName}</p>
         </div>
       </div>
     );
@@ -51,7 +51,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <PresenceHeartbeat />
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       <div className="flex flex-1 flex-col overflow-hidden">
-        <Header onOpenSidebar={() => setSidebarOpen(true)} />
+        <Header onOpenSidebar={() => setSidebarOpen(true)} brandName={brandName} />
         {/* Generous padding — breathing room is key to the premium feel. */}
         <main className="flex-1 overflow-y-auto p-5 sm:p-8">{children}</main>
       </div>
@@ -59,10 +59,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({ children, brandName = "dialogu." }: { children: React.ReactNode; brandName?: string }) {
   return (
     <AuthProvider>
-      <DashboardShellInner>{children}</DashboardShellInner>
+      <DashboardShellInner brandName={brandName}>{children}</DashboardShellInner>
     </AuthProvider>
   );
 }

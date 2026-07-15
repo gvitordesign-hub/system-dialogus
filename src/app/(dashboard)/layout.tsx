@@ -1,28 +1,94 @@
-import type { Metadata } from "next";
-import { DashboardShell } from "./dashboard-shell";
+import React from "react"
+import type { Metadata } from "next"
+import { DashboardShell } from "./dashboard-shell"
+import { createClient } from "@/lib/supabase/server"
+import { loadAccountBranding } from "@/lib/branding/loader"
 
-// Server layout whose only job is to declare "do not index" metadata
-// for the authed app. robots.ts already disallows these paths at the
-// crawler-level and middleware redirects unauthenticated visitors, so
-// this is belt-and-suspenders — but SEO-critical if a URL ever leaks
-// via a link shared externally.
-export const metadata: Metadata = {
-  robots: {
-    index: false,
-    follow: false,
-    nocache: true,
-    googleBot: {
+// Accent theme variables matching globals.css
+const themeColors: Record<string, { primary: string; ring: string }> = {
+  violet: { primary: '262.1 83.3% 57.8%', ring: '262.1 83.3% 57.8%' },
+  emerald: { primary: '142.1 76.2% 36.3%', ring: '142.1 76.2% 36.3%' },
+  cobalt: { primary: '221.2 83.2% 53.3%', ring: '221.2 83.2% 53.3%' },
+  amber: { primary: '37.9 97.2% 53.9%', ring: '37.9 97.2% 53.9%' },
+  rose: { primary: '346.8 77.2% 49.8%', ring: '346.8 77.2% 49.8%' }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  
+  let brandName = "dialogu."
+  if (user) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('account_id')
+      .eq('user_id', user.id)
+      .maybeSingle()
+    if (profile?.account_id) {
+      const branding = await loadAccountBranding(profile.account_id)
+      if (branding) {
+        brandName = branding.brandName
+      }
+    }
+  }
+
+  return {
+    title: {
+      default: brandName,
+      template: `%s | ${brandName}`
+    },
+    robots: {
       index: false,
       follow: false,
-      noimageindex: true,
+      nocache: true,
+      googleBot: {
+        index: false,
+        follow: false,
+        noimageindex: true,
+      },
     },
-  },
-};
+  }
+}
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
-  children: React.ReactNode;
+  children: React.ReactNode
 }) {
-  return <DashboardShell>{children}</DashboardShell>;
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  
+  let brandName = "dialogu."
+  let accentTheme = "violet"
+
+  if (user) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('account_id')
+      .eq('user_id', user.id)
+      .maybeSingle()
+    if (profile?.account_id) {
+      const branding = await loadAccountBranding(profile.account_id)
+      if (branding) {
+        brandName = branding.brandName
+        accentTheme = branding.accentTheme
+      }
+    }
+  }
+
+  const colors = themeColors[accentTheme] || themeColors.violet
+
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: `
+        :root {
+          --primary: ${colors.primary};
+          --ring: ${colors.ring};
+        }
+      `}} />
+      <DashboardShell brandName={brandName}>
+        {children}
+      </DashboardShell>
+    </>
+  )
 }
