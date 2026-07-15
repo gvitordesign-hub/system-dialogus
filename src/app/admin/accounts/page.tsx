@@ -300,7 +300,9 @@ export default function AdminAccountsPage() {
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div>
-                      <CardTitle className="text-lg">{acc.name}</CardTitle>
+                      <Link href={`/admin/accounts/${acc.id}`} className="hover:text-primary transition-colors">
+                        <CardTitle className="text-lg">{acc.name}</CardTitle>
+                      </Link>
                       <CardDescription className="text-xs font-semibold font-mono text-muted-foreground mt-1 select-all">
                         ID: {acc.id}
                       </CardDescription>
