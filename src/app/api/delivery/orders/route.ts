@@ -1,55 +1,115 @@
 import { NextResponse } from 'next/server'
-import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
+import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 
-// GET /api/delivery/orders
-// Retorna a lista de pedidos do estabelecimento, filtrada por status e/ou data
+// GET /api/delivery/orders — Listar pedidos da conta (com suporte a filtro por status)
 export async function GET(request: Request) {
   try {
     const { supabase, accountId } = await getCurrentAccount()
-
     const { searchParams } = new URL(request.url)
-    const status = searchParams.get('status')
-    const date = searchParams.get('date')
+    const statusFilter = searchParams.get('status')
 
     let query = supabase
       .from('orders')
       .select(`
         *,
-        contact:contacts(id, name, phone, avatar_url),
-        items:order_items(*)
+        items:order_items(
+          id,
+          menu_item_id,
+          quantity,
+          unit_price_cents,
+          notes,
+          item:menu_items(name)
+        )
       `)
       .eq('account_id', accountId)
+      .order('created_at', { ascending: false })
 
-    // Filtro por Status
-    if (status) {
-      query = query.eq('status', status)
-    } else {
-      // Se não informado, por padrão retorna todos exceto os cancelados
-      query = query.neq('status', 'cancelled')
+    if (statusFilter) {
+      query = query.eq('status', statusFilter)
     }
 
-    // Filtro por Data
-    if (date === 'today') {
-      const todayStr = new Date().toISOString().split('T')[0]
-      query = query.gte('created_at', `${todayStr}T00:00:00.000Z`)
-    } else if (date === '24h') {
-      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-      query = query.gte('created_at', yesterday)
-    } else if (date && date !== 'all') {
-      // date no formato YYYY-MM-DD
-      query = query
-        .gte('created_at', `${date}T00:00:00.000Z`)
-        .lte('created_at', `${date}T23:59:59.999Z`)
-    }
-
-    // Ordenação
-    const { data: orders, error } = await query.order('created_at', { ascending: false })
+    const { data: orders, error } = await query
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
     return NextResponse.json({ orders: orders ?? [] })
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+}
+
+// POST /api/delivery/orders — Criar pedido (usado pela IA Ana ou painel)
+export async function POST(request: Request) {
+  try {
+    const { supabase, accountId } = await getCurrentAccount()
+
+    const body = await request.json().catch(() => null)
+    if (!body || !body.customer_name || !body.customer_phone) {
+      return NextResponse.json({ error: 'Nome e telefone do cliente são obrigatórios.' }, { status: 400 })
+    }
+
+    const {
+      customer_name,
+      customer_phone,
+      delivery_address,
+      delivery_fee_cents,
+      total_cents,
+      status,
+      notes,
+      ai_summary,
+      items,
+    } = body
+
+    // 1. Cria o registro na tabela orders
+    const { data: newOrder, error: orderError } = await supabase
+      .from('orders')
+      .insert({
+        account_id: accountId,
+        customer_name,
+        customer_phone,
+        delivery_address: delivery_address || null,
+        delivery_fee_cents: delivery_fee_cents || 0,
+        total_cents: total_cents || 0,
+        status: status || 'pending',
+        notes: notes || null,
+        ai_summary: ai_summary || null,
+      })
+      .select()
+      .single()
+
+    if (orderError || !newOrder) {
+      return NextResponse.json({ error: orderError?.message || 'Erro ao criar pedido.' }, { status: 500 })
+    }
+
+    // 2. Insere os itens do pedido se fornecidos
+    if (Array.isArray(items) && items.length > 0) {
+      const orderItemsToInsert = items.map((item: any) => ({
+        order_id: newOrder.id,
+        menu_item_id: item.menu_item_id || null,
+        quantity: item.quantity || 1,
+        unit_price_cents: item.unit_price_cents || 0,
+        notes: item.notes || null,
+      }))
+
+      const { error: itemsError } = await supabase
+        .from('order_items')
+        .insert(orderItemsToInsert)
+
+      if (itemsError) {
+        console.error('[orders route] Erro ao inserir order_items:', itemsError)
+      }
+    }
+
+    // 3. Registra evento de log de auditoria
+    await supabase.from('order_events').insert({
+      order_id: newOrder.id,
+      event_type: 'created',
+      description: `Pedido criado com status ${newOrder.status}`,
+    })
+
+    return NextResponse.json({ success: true, order: newOrder })
   } catch (err) {
     return toErrorResponse(err)
   }
