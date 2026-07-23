@@ -25,6 +25,8 @@
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "orders": "Orders",
+    "menu": "Menu",
+    "deliverySettings": "Delivery Config",
     "reports": "Reports",
     "notifications": "Notifications",
     "contacts": "Contacts",

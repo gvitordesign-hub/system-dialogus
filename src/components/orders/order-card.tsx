@@ -72,7 +72,7 @@ export function OrderCard({ order, onClick }: OrderCardProps) {
         {/* Top Section */}
         <div className="flex justify-between items-start gap-2">
           <span className="font-bold text-sm text-foreground line-clamp-1">
-            {order.contact?.name ?? 'Cliente Desconhecido'}
+            {order.customer_name || order.contact?.name || 'Cliente'}
           </span>
           <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
             {getRelativeTime(order.created_at)}
@@ -87,10 +87,10 @@ export function OrderCard({ order, onClick }: OrderCardProps) {
         {/* Bottom Section */}
         <div className="flex justify-between items-center pt-2 border-t border-muted">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {order.delivery_neighborhood ? (
+            {order.delivery_address || order.delivery_neighborhood ? (
               <span className="flex items-center gap-0.5 max-w-[130px] line-clamp-1">
-                <MapPin className="w-3.5 h-3.5 text-[#6c5ce7] shrink-0" />
-                {order.delivery_neighborhood}
+                <MapPin className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                {order.delivery_address || order.delivery_neighborhood}
               </span>
             ) : (
               <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground">Retirada</span>

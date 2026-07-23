@@ -40,6 +40,7 @@ import { PipelineDonut } from '@/components/dashboard/pipeline-donut'
 import { ResponseTimeChart } from '@/components/dashboard/response-time-chart'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 
 import { useTranslations } from 'next-intl'
 
@@ -197,14 +198,46 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* HEADER DO ESTABELECIMENTO & DELIVERY STATUS */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-xl border border-border shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 shrink-0 font-bold text-lg">
+            🍕
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-black tracking-tight text-foreground">{account?.name || 'G7 MENU Delivery'}</h1>
+              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-2 py-0.5">
+                🟢 Aberto
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">Operação em tempo real do seu estabelecimento e atendente IA</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link href="/settings/delivery">
+            <Button variant="outline" size="sm" className="text-xs font-semibold gap-1.5 border-border hover:bg-muted">
+              Configurar Delivery
+            </Button>
+          </Link>
+          <Link href="/orders">
+            <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs gap-1.5 shadow-md">
+              <ClipboardList className="w-3.5 h-3.5" />
+              Painel de Pedidos
+            </Button>
+          </Link>
+        </div>
+      </div>
+
       {/* DELIVERY WIDGETS SECTION */}
       <div className="space-y-3">
         <div className="flex justify-between items-center">
-          <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
-            🛵 Operação de Delivery (Hoje)
+          <h2 className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
+            🛵 Métricas da Operação (Hoje)
           </h2>
-          <Link href="/orders" className="text-xs font-semibold text-[#6c5ce7] hover:underline flex items-center gap-0.5">
-            Ver painel de pedidos <ChevronRight className="w-3 h-3" />
+          <Link href="/orders" className="text-xs font-semibold text-orange-600 hover:underline flex items-center gap-0.5">
+            Ver Kanban completo <ChevronRight className="w-3 h-3" />
           </Link>
         </div>
 

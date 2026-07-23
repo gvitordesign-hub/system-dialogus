@@ -721,6 +721,8 @@ export interface Order {
   account_id: string;
   contact_id: string | null;
   conversation_id: string | null;
+  customer_name?: string;
+  customer_phone?: string;
   status: OrderStatus;
   total_cents: number;
   delivery_fee_cents: number;

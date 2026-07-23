@@ -25,6 +25,7 @@ import {
   UserCog,
   Users,
   UsersRound,
+  UtensilsCrossed,
   Workflow,
   X,
   Zap,
@@ -97,6 +98,7 @@ const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/orders", labelKey: "orders", icon: ClipboardList },
+  { href: "/delivery/menu", labelKey: "menu", icon: UtensilsCrossed },
   { href: "/reports", labelKey: "reports", icon: BarChart3 },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
@@ -105,6 +107,7 @@ const navItems: NavItem[] = [
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
+  { href: "/delivery/settings", labelKey: "deliverySettings", icon: Settings },
 ];
 
 const bottomNavItems = [
