@@ -6,6 +6,7 @@ import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildDeliverySystemPrompt } from './delivery-prompt'
 import { processOrderCommand } from './order-commands'
+import { parseAndExecuteOrderCommands } from './delivery-commands'
 import { engineSendInteractive } from '@/lib/automations/meta-send'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
@@ -101,15 +102,23 @@ export async function dispatchInboundToAiReply(
       return
     }
 
-    // Verifica se a conta possui configuração de delivery (agent_name existe)
+    // Verifica se a conta possui modo delivery ativo (menu_items existem ou agent_name configurado)
+    const { data: menuCount } = await db
+      .from('menu_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('account_id', accountId)
+      .eq('is_active', true)
+
     const { data: agentConfig } = await db
       .from('agent_config')
       .select('agent_name')
       .eq('account_id', accountId)
       .maybeSingle()
 
+    const hasDelivery = (menuCount && (menuCount as any).count > 0) || !!agentConfig?.agent_name
+
     let systemPrompt = ''
-    if (agentConfig?.agent_name) {
+    if (hasDelivery) {
       systemPrompt = await buildDeliverySystemPrompt(accountId, contactId, db)
     } else {
       // Ground the reply in the account's knowledge base (best-effort).
@@ -194,7 +203,23 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return // lost the per-conversation cap race
 
-    if (text.includes('[[SEND_MENU]]')) {
+    let textToSend = text
+    if (hasDelivery) {
+      const { data: contactData } = await db
+        .from('contacts')
+        .select('phone')
+        .eq('id', contactId)
+        .maybeSingle()
+
+      const parsed = await parseAndExecuteOrderCommands(
+        text,
+        accountId,
+        contactData?.phone || ''
+      )
+      textToSend = parsed.textWithoutTags
+    }
+
+    if (textToSend.includes('[[SEND_MENU]]')) {
       const { data: categories } = await db
         .from('menu_categories')
         .select('id, name')
@@ -203,7 +228,7 @@ export async function dispatchInboundToAiReply(
         .order('position')
 
       if (categories && categories.length > 0) {
-        const cleanedText = text.replace('[[SEND_MENU]]', '').trim() || 'Escolha uma categoria abaixo no menu para ver os itens disponíveis:'
+        const cleanedText = textToSend.replace('[[SEND_MENU]]', '').trim() || 'Escolha uma categoria abaixo no menu para ver os itens disponíveis:'
         await engineSendInteractive({
           accountId,
           userId: configOwnerUserId,
@@ -233,7 +258,7 @@ export async function dispatchInboundToAiReply(
           userId: configOwnerUserId,
           conversationId,
           contactId,
-          text: text.replace('[[SEND_MENU]]', 'Nenhum item cadastrado no cardápio no momento.').trim(),
+          text: textToSend.replace('[[SEND_MENU]]', 'Nenhum item cadastrado no cardápio no momento.').trim(),
           aiGenerated: true,
         })
       }
@@ -243,13 +268,12 @@ export async function dispatchInboundToAiReply(
         userId: configOwnerUserId,
         conversationId,
         contactId,
-        text,
+        text: textToSend,
         aiGenerated: true,
       })
     }
 
-    // Verificar se a conta é delivery e processar comando CREATE_ORDER
-    if (agentConfig?.agent_name) {
+    if (hasDelivery) {
       const orderResult = await processOrderCommand(
         accountId,
         conversationId,
