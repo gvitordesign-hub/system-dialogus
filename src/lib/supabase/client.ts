@@ -121,6 +121,7 @@ const INITIAL_MESSAGES = [
 ];
 
 let browserClient: SupabaseClient | undefined;
+let mockClient: any;
 
 export function createClient() {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('mock')) {
@@ -132,7 +133,9 @@ export function createClient() {
     return browserClient;
   }
 
-  return {
+  if (mockClient) return mockClient;
+
+  mockClient = {
     auth: {
       getSession: async () => ({
         data: {
@@ -243,6 +246,17 @@ export function createClient() {
           }
           return builder;
         },
+        gte: (col: string, val: any) => builder,
+        gt: (col: string, val: any) => builder,
+        lte: (col: string, val: any) => builder,
+        lt: (col: string, val: any) => builder,
+        in: (col: string, val: any[]) => builder,
+        is: (col: string, val: any) => builder,
+        neq: (col: string, val: any) => builder,
+        range: (from: number, to: number) => builder,
+        ilike: (col: string, val: any) => builder,
+        like: (col: string, val: any) => builder,
+        contains: (col: string, val: any) => builder,
         order: (col: string, options?: any) => {
           // Ordenação simples por criados em
           dataList.sort((a, b) => {
@@ -284,7 +298,7 @@ export function createClient() {
         },
         update: (payload: any) => {
           if (mockKey) {
-            let current = getMockData(mockKey, []);
+            const current = getMockData(mockKey, []);
             if (mockKey === 'agent_config') {
               const updated = { ...current, ...payload, updated_at: new Date().toISOString() };
               setMockData(mockKey, updated);
@@ -357,6 +371,12 @@ export function createClient() {
       };
       return channelObj;
     },
-    removeChannel: () => {}
+    removeChannel: () => {},
+    // Mock for supabase.rpc() — used by PresenceHeartbeat and other RPCs.
+    // In mock mode, all RPCs succeed silently so no unhandledRejection is thrown.
+    rpc: async (fn: string, _args?: Record<string, unknown>) => {
+      return { data: null, error: null };
+    },
   } as any;
+  return mockClient;
 }

@@ -2,8 +2,8 @@ import React from 'react'
 import { BrandingPanel } from '@/components/settings/branding-panel'
 
 export const metadata = {
-  title: 'Personalizar Marca — Dialogu',
-  description: 'Customize as configurações visuais, paleta de cores e logotipo do seu CRM Dialogu.',
+  title: 'Personalizar Marca — G7 MENU',
+  description: 'Customize as configurações visuais, paleta de cores e logotipo da sua loja no G7 MENU.',
 }
 
 export default function SettingsBrandingPage() {

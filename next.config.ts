@@ -36,12 +36,13 @@ const SECURITY_HEADERS = [
     value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
   },
   {
-    key: "Content-Security-Policy-Report-Only",
+    key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      // Next.js needs 'unsafe-inline' for its inline hydration script
-      // and 'unsafe-eval' in dev + some production optimisations.
-      // Nonce-based CSP is a later project.
+      // Next.js needs 'unsafe-inline' for its inline hydration script.
+      // 'unsafe-eval' is required by Next.js Turbopack in dev and by some
+      // production edge-runtime internals. Until a nonce-based CSP is wired
+      // up, both remain here.
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       // Tailwind + inline style attributes on lots of components.
       "style-src 'self' 'unsafe-inline'",
@@ -53,9 +54,10 @@ const SECURITY_HEADERS = [
       // and Supabase public-bucket audio/video the inbox renders.
       "media-src 'self' blob: https://*.supabase.co",
       "font-src 'self' data:",
-      // Supabase REST + realtime (WSS). All Meta API calls happen
+      // Supabase REST + realtime (WSS). OpenRouter AI API calls are made
+      // client-side (agent config page). All Meta/WhatsApp API calls happen
       // server-side, so graph.facebook.com does not belong here.
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://openrouter.ai/api",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

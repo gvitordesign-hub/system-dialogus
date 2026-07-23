@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
 import {
   RAIL_GROUPS,
   SECTION_META,
@@ -31,6 +32,7 @@ export function SettingsRail({
   onSelect: (section: SettingsSection) => void;
   hints?: Partial<Record<SettingsSection, ReactNode>>;
 }) {
+  const { isSuperAdmin } = useAuth();
   const t = useTranslations('Settings');
   const activeRef = useRef<HTMLButtonElement>(null);
 
@@ -56,17 +58,33 @@ export function SettingsRail({
       )}
     >
       {RAIL_GROUPS.map(({ label, group }) => {
-        const items = SETTINGS_SECTIONS.filter(
-          (s) => SECTION_META[s].group === group,
-        );
+        const items = SETTINGS_SECTIONS.filter((s) => {
+          if (SECTION_META[s].group !== group) return false;
+          if (!isSuperAdmin) {
+            const restricted: SettingsSection[] = [
+              'whatsapp',
+              'templates',
+              'fields',
+              'deals',
+              'members',
+              'api',
+            ];
+            if (restricted.includes(s)) return false;
+          }
+          return true;
+        });
+
+        if (items.length === 0) return null;
+
         return (
           <div
             key={group}
             className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5"
           >
+
             {label ? (
               <div className="hidden px-3 pt-3.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground uppercase lg:block">
-                {t(`groups.${group}`)}
+                {t.has(`groups.${group}`) ? t(`groups.${group}`) : group}
               </div>
             ) : null}
             {items.map((s) => {
@@ -89,7 +107,7 @@ export function SettingsRail({
                   )}
                 >
                   <Icon className="size-4 shrink-0" />
-                  <span className="flex-1">{t(`sections.${s}`)}</span>
+                  <span className="flex-1">{t.has(`sections.${s}`) ? t(`sections.${s}`) : meta.label}</span>
                   {hints?.[s] != null ? (
                     <span
                       className={cn(

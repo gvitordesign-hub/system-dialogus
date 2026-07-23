@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { formatCurrency } from '@/lib/currency'
@@ -9,6 +10,11 @@ import {
   UserPlus,
   DollarSign,
   Send,
+  ClipboardList,
+  TrendingUp,
+  AlertTriangle,
+  Clock,
+  ChevronRight,
 } from 'lucide-react'
 
 import {
@@ -33,21 +39,33 @@ import { ConversationsChart } from '@/components/dashboard/conversations-chart'
 import { PipelineDonut } from '@/components/dashboard/pipeline-donut'
 import { ResponseTimeChart } from '@/components/dashboard/response-time-chart'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
+import { Badge } from '@/components/ui/badge'
 
 import { useTranslations } from 'next-intl'
 
 type RangeDays = 7 | 30 | 90
 
+interface DeliveryMetrics {
+  orders_today: number
+  revenue_today_cents: number
+  pending_orders: number
+  ticket_average_cents: number
+  orders_this_month: number
+}
+
 export default function DashboardPage() {
   const t = useTranslations('Dashboard.page')
-  const { defaultCurrency } = useAuth()
+  const { defaultCurrency, account } = useAuth()
   const [metrics, setMetrics] = useState<MetricsBundle | null>(null)
   const [metricsLoading, setMetricsLoading] = useState(true)
 
+  // Delivery states
+  const [deliveryMetrics, setDeliveryMetrics] = useState<DeliveryMetrics | null>(null)
+  const [overdueNewCount, setOverdueNewCount] = useState(0)
+  const [recentOrders, setRecentOrders] = useState<any[]>([])
+  const [deliveryLoading, setDeliveryLoading] = useState(true)
+
   const [range, setRange] = useState<RangeDays>(30)
-  // Keep a cache per range so switching tabs doesn't re-fetch what we
-  // already have. Ranges the user hasn't opened yet stay null and
-  // trigger a fetch on first view.
   const [series, setSeries] = useState<Record<RangeDays, ConversationsSeriesPoint[] | null>>({
     7: null,
     30: null,
@@ -64,12 +82,48 @@ export default function DashboardPage() {
   const [activity, setActivity] = useState<ActivityItem[] | null>(null)
   const [activityLoading, setActivityLoading] = useState(true)
 
+  const loadDeliveryData = useCallback(async (accountId: string) => {
+    setDeliveryLoading(true)
+    const db = createClient()
+    try {
+      // 1. Fetch RPC get_dashboard_metrics
+      const { data: dMetrics, error: dErr } = await db.rpc('get_dashboard_metrics', {
+        p_account_id: accountId,
+      })
+      if (!dErr && dMetrics) {
+        setDeliveryMetrics(dMetrics as DeliveryMetrics)
+      }
+
+      // 2. Fetch overdue new orders (>15m)
+      const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString()
+      const { count: overdueCount } = await db
+        .from('orders')
+        .select('*', { count: 'exact', head: true })
+        .eq('account_id', accountId)
+        .eq('status', 'new')
+        .lt('created_at', fifteenMinsAgo)
+      
+      setOverdueNewCount(overdueCount ?? 0)
+
+      // 3. Fetch last 5 orders
+      const { data: lastOrders } = await db
+        .from('orders')
+        .select('id, total_cents, status, created_at, contact:contacts(name)')
+        .eq('account_id', accountId)
+        .order('created_at', { ascending: false })
+        .limit(5)
+
+      setRecentOrders(lastOrders ?? [])
+    } catch (e) {
+      console.error('[dashboard] delivery failed:', e)
+    } finally {
+      setDeliveryLoading(false)
+    }
+  }, [])
+
   const loadAll = useCallback(() => {
     const db = createClient()
 
-    // Kick everything off in parallel. Each block has its own
-    // setState + finally so a slow query doesn't hold up faster
-    // sections — each widget shows its own skeleton independently.
     void loadMetrics(db)
       .then((m) => setMetrics(m))
       .catch((err) => console.error('[dashboard] metrics failed:', err))
@@ -90,23 +144,20 @@ export default function DashboardPage() {
       .catch((err) => console.error('[dashboard] response time failed:', err))
       .finally(() => setResponseTimeLoading(false))
 
-    // Fetch up to 50 so the biggest page-size option in the feed
-    // (50 rows) is already in memory — switching sizes then becomes
-    // a pure client-side slice with no extra round trip.
     void loadActivity(db, 50)
       .then((a) => setActivity(a))
       .catch((err) => console.error('[dashboard] activity failed:', err))
       .finally(() => setActivityLoading(false))
-  }, [])
+
+    if (account?.id) {
+      void loadDeliveryData(account.id)
+    }
+  }, [account?.id, loadDeliveryData])
 
   useEffect(() => {
     loadAll()
   }, [loadAll])
 
-  // Range switch handler — kept in an event callback (not an effect)
-  // so the setState calls stay out of the react-hooks/set-state-in-effect
-  // rule's way. The cached bucket check means switching back to a
-  // previously-viewed range is instant and doesn't re-fetch.
   const handleRangeChange = useCallback(
     (r: RangeDays) => {
       setRange(r)
@@ -121,63 +172,156 @@ export default function DashboardPage() {
     [series],
   )
 
+  const formatBRL = (cents: number) => {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
+  }
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'new':
+        return <Badge className="bg-blue-500 hover:bg-blue-600 text-white text-[10px] px-1 py-0">Novo</Badge>
+      case 'confirmed':
+        return <Badge className="bg-green-500 hover:bg-green-600 text-white text-[10px] px-1 py-0">Confirmado</Badge>
+      case 'preparing':
+        return <Badge className="bg-amber-500 hover:bg-amber-600 text-white text-[10px] px-1 py-0">Preparo</Badge>
+      case 'out_for_delivery':
+        return <Badge className="bg-purple-500 hover:bg-purple-600 text-white text-[10px] px-1 py-0">Rota</Badge>
+      case 'delivered':
+        return <Badge className="bg-gray-500 hover:bg-gray-600 text-white text-[10px] px-1 py-0">Entregue</Badge>
+      case 'cancelled':
+        return <Badge variant="destructive" className="text-[10px] px-1 py-0">Cancelado</Badge>
+      default:
+        return <Badge className="text-[10px] px-1 py-0">{status}</Badge>
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* Metric cards */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {metricsLoading || !metrics ? (
-          Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
-        ) : (
-          <>
-            <MetricCard
-              title={t('activeConversations')}
-              value={metrics.activeConversations.current.toLocaleString()}
-              icon={MessageSquare}
-              delta={{
-                sign: metrics.activeConversations.previous,
-                label: deltaLabel(
-                  metrics.activeConversations.previous, 
-                  t('newTodayVsYesterday'), 
-                  t('noChange', { suffix: t('newTodayVsYesterday') })
-                ),
-              }}
-            />
-            <MetricCard
-              title={t('newContactsToday')}
-              value={metrics.newContactsToday.current.toLocaleString()}
-              icon={UserPlus}
-              delta={{
-                sign:
-                  metrics.newContactsToday.current - metrics.newContactsToday.previous,
-                label: deltaLabel(
-                  metrics.newContactsToday.current - metrics.newContactsToday.previous,
-                  t('vsYesterday'),
-                  t('noChange', { suffix: t('vsYesterday') })
-                ),
-              }}
-            />
-            <MetricCard
-              title={t('openDealsValue')}
-              value={formatCurrency(metrics.openDealsValue, defaultCurrency)}
-              icon={DollarSign}
-              subtitle={t('openDeals', { count: metrics.openDealsCount })}
-            />
-            <MetricCard
-              title={t('messagesSentToday')}
-              value={metrics.messagesSentToday.current.toLocaleString()}
-              icon={Send}
-              delta={{
-                sign:
-                  metrics.messagesSentToday.current - metrics.messagesSentToday.previous,
-                label: deltaLabel(
-                  metrics.messagesSentToday.current - metrics.messagesSentToday.previous,
-                  t('vsYesterday'),
-                  t('noChange', { suffix: t('vsYesterday') })
-                ),
-              }}
-            />
-          </>
-        )}
+      {/* DELIVERY WIDGETS SECTION */}
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+            🛵 Operação de Delivery (Hoje)
+          </h2>
+          <Link href="/orders" className="text-xs font-semibold text-[#6c5ce7] hover:underline flex items-center gap-0.5">
+            Ver painel de pedidos <ChevronRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {deliveryLoading ? (
+            Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
+          ) : (
+            <>
+              <MetricCard
+                title="Pedidos Hoje"
+                value={deliveryMetrics?.orders_today.toString() ?? '0'}
+                icon={ClipboardList}
+                subtitle={`Mês atual: ${deliveryMetrics?.orders_this_month ?? 0}`}
+              />
+              <MetricCard
+                title="Faturamento Hoje"
+                value={formatBRL(deliveryMetrics?.revenue_today_cents ?? 0)}
+                icon={TrendingUp}
+                subtitle={`Ticket Médio: ${formatBRL(deliveryMetrics?.ticket_average_cents ?? 0)}`}
+              />
+              <MetricCard
+                title="⏳ Pedidos Pendentes"
+                value={overdueNewCount.toString()}
+                icon={AlertTriangle}
+                subtitle="Em aberto há mais de 15 min"
+              />
+              {/* Últimos Pedidos Widget */}
+              <div className="rounded-xl border bg-card p-4 shadow-sm flex flex-col space-y-2 col-span-1">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Últimos Pedidos
+                </span>
+                <div className="flex-1 flex flex-col gap-1.5 overflow-y-auto max-h-[75px] [scrollbar-width:none]">
+                  {recentOrders.map((ord) => (
+                    <div key={ord.id} className="flex justify-between items-center text-xs">
+                      <span className="font-semibold truncate max-w-[90px]">
+                        {ord.contact?.name ?? 'Cliente'}
+                      </span>
+                      <span className="font-bold text-muted-foreground">
+                        {formatBRL(ord.total_cents)}
+                      </span>
+                      {getStatusBadge(ord.status)}
+                    </div>
+                  ))}
+                  {recentOrders.length === 0 && (
+                    <span className="text-xs text-muted-foreground text-center py-2">
+                      Sem pedidos recentes
+                    </span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <hr className="border-border my-2" />
+
+      {/* CRM Metric cards */}
+      <div className="space-y-3">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">
+          📊 Atendimento CRM & Contatos
+        </h2>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {metricsLoading || !metrics ? (
+            Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
+          ) : (
+            <>
+              <MetricCard
+                title={t('activeConversations')}
+                value={metrics.activeConversations.current.toLocaleString()}
+                icon={MessageSquare}
+                delta={{
+                  sign: metrics.activeConversations.previous,
+                  label: deltaLabel(
+                    metrics.activeConversations.previous, 
+                    t('newTodayVsYesterday'), 
+                    t('noChange', { suffix: t('newTodayVsYesterday') })
+                  ),
+                }}
+              />
+              <MetricCard
+                title={t('newContactsToday')}
+                value={metrics.newContactsToday.current.toLocaleString()}
+                icon={UserPlus}
+                delta={{
+                  sign:
+                    metrics.newContactsToday.current - metrics.newContactsToday.previous,
+                  label: deltaLabel(
+                    metrics.newContactsToday.current - metrics.newContactsToday.previous,
+                    t('vsYesterday'),
+                    t('noChange', { suffix: t('vsYesterday') })
+                  ),
+                }}
+              />
+              <MetricCard
+                title={t('openDealsValue')}
+                value={formatCurrency(metrics.openDealsValue, defaultCurrency)}
+                icon={DollarSign}
+                subtitle={t('openDeals', { count: metrics.openDealsCount })}
+              />
+              <MetricCard
+                title={t('messagesSentToday')}
+                value={metrics.messagesSentToday.current.toLocaleString()}
+                icon={Send}
+                delta={{
+                  sign:
+                    metrics.messagesSentToday.current - metrics.messagesSentToday.previous,
+                  label: deltaLabel(
+                    metrics.messagesSentToday.current - metrics.messagesSentToday.previous,
+                    t('vsYesterday'),
+                    t('noChange', { suffix: t('vsYesterday') })
+                  ),
+                }}
+              />
+            </>
+          )}
+        </div>
       </div>
 
       {/* Quick actions */}

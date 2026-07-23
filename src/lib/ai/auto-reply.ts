@@ -4,6 +4,9 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
+import { buildDeliverySystemPrompt } from './delivery-prompt'
+import { processOrderCommand } from './order-commands'
+import { engineSendInteractive } from '@/lib/automations/meta-send'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -98,19 +101,31 @@ export async function dispatchInboundToAiReply(
       return
     }
 
-    // Ground the reply in the account's knowledge base (best-effort).
-    const knowledge = await retrieveKnowledge(
-      db,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
+    // Verifica se a conta possui configuração de delivery (agent_name existe)
+    const { data: agentConfig } = await db
+      .from('agent_config')
+      .select('agent_name')
+      .eq('account_id', accountId)
+      .maybeSingle()
 
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    let systemPrompt = ''
+    if (agentConfig?.agent_name) {
+      systemPrompt = await buildDeliverySystemPrompt(accountId, contactId, db)
+    } else {
+      // Ground the reply in the account's knowledge base (best-effort).
+      const knowledge = await retrieveKnowledge(
+        db,
+        accountId,
+        config,
+        latestUserMessage(messages),
+      )
+
+      systemPrompt = buildSystemPrompt({
+        userPrompt: config.systemPrompt,
+        mode: 'auto_reply',
+        knowledge,
+      })
+    }
 
     const { text, handoff, usage } = await generateReply({
       config,
@@ -179,14 +194,72 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return // lost the per-conversation cap race
 
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text,
-      aiGenerated: true,
-    })
+    if (text.includes('[[SEND_MENU]]')) {
+      const { data: categories } = await db
+        .from('menu_categories')
+        .select('id, name')
+        .eq('account_id', accountId)
+        .eq('is_active', true)
+        .order('position')
+
+      if (categories && categories.length > 0) {
+        const cleanedText = text.replace('[[SEND_MENU]]', '').trim() || 'Escolha uma categoria abaixo no menu para ver os itens disponíveis:'
+        await engineSendInteractive({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          payload: {
+            kind: 'list',
+            body: cleanedText,
+            button_label: 'Ver Cardápio',
+            header: 'Cardápio',
+            footer: 'Selecione uma opção',
+            sections: [
+              {
+                title: 'Categorias',
+                rows: categories.slice(0, 10).map((cat: any) => ({
+                  id: `menu_cat_${cat.id}`,
+                  title: cat.name.slice(0, 24),
+                  description: 'Toque para ver os itens'
+                }))
+              }
+            ]
+          } as any
+        })
+      } else {
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text: text.replace('[[SEND_MENU]]', 'Nenhum item cadastrado no cardápio no momento.').trim(),
+          aiGenerated: true,
+        })
+      }
+    } else {
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text,
+        aiGenerated: true,
+      })
+    }
+
+    // Verificar se a conta é delivery e processar comando CREATE_ORDER
+    if (agentConfig?.agent_name) {
+      const orderResult = await processOrderCommand(
+        accountId,
+        conversationId,
+        contactId,
+        configOwnerUserId
+      )
+      if (orderResult.created) {
+        console.log(`[delivery] Order ${orderResult.orderId} created for conversation ${conversationId}`)
+      }
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }

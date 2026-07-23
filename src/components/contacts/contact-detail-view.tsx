@@ -96,6 +96,10 @@ export function ContactDetailView({
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loadingDeals, setLoadingDeals] = useState(false);
 
+  // Orders tab
+  const [orderHistory, setOrderHistory] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
   const fetchContact = useCallback(async () => {
     if (!contactId) return;
     setLoading(true);
@@ -179,6 +183,24 @@ export function ContactDetailView({
     setLoadingDeals(false);
   }, [contactId, supabase]);
 
+  const fetchOrderHistory = useCallback(async () => {
+    if (!contactId || !accountId) return;
+    setLoadingHistory(true);
+    try {
+      const { data, error } = await supabase.rpc('get_customer_order_history', {
+        p_account_id: accountId,
+        p_contact_id: contactId,
+      });
+      if (!error && data) {
+        setOrderHistory(data);
+      }
+    } catch (e) {
+      console.error('Falha ao carregar histórico de pedidos:', e);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [contactId, accountId, supabase]);
+
   useEffect(() => {
     if (open && contactId) {
       fetchContact();
@@ -186,8 +208,9 @@ export function ContactDetailView({
       fetchNotes();
       fetchCustomFields();
       fetchDeals();
+      fetchOrderHistory();
     }
-  }, [open, contactId, fetchContact, fetchTags, fetchNotes, fetchCustomFields, fetchDeals]);
+  }, [open, contactId, fetchContact, fetchTags, fetchNotes, fetchCustomFields, fetchDeals, fetchOrderHistory]);
 
   async function copyPhone() {
     if (!contact) return;
@@ -488,6 +511,12 @@ export function ContactDetailView({
                 >
                   {t('tabs.deals')}
                 </TabsTrigger>
+                <TabsTrigger
+                  value="orders"
+                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                >
+                  Pedidos
+                </TabsTrigger>
               </TabsList>
 
               {/* Details Tab */}
@@ -747,6 +776,97 @@ export function ContactDetailView({
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* Orders History Tab */}
+              <TabsContent value="orders" className="flex-1 overflow-y-auto px-4 py-3">
+                {loadingHistory ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="size-5 animate-spin text-primary" />
+                  </div>
+                ) : orderHistory.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-8 text-center text-xs text-muted-foreground">
+                    <p>Nenhum pedido de delivery encontrado.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Resumo */}
+                    <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border bg-muted/20">
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-muted-foreground uppercase">Total Gasto</span>
+                        <p className="text-sm font-bold text-[#6c5ce7]">
+                          {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                            orderHistory
+                              .filter((o) => o.status !== 'cancelled')
+                              .reduce((sum, o) => sum + (o.total_cents || 0), 0) / 100
+                          )}
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-muted-foreground uppercase">Pedidos Ativos</span>
+                        <p className="text-sm font-bold text-foreground">
+                          {orderHistory.filter((o) => o.status !== 'cancelled').length}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Timeline */}
+                    <div className="relative pl-4 space-y-4 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-muted">
+                      {orderHistory.map((order) => {
+                        const itemsSummary = (order.items || [])
+                          .map((i: any) => `${i.quantity}x ${i.item_name}`)
+                          .join(', ')
+
+                        const getStatusBadge = (status: string) => {
+                          switch (status) {
+                            case 'new':
+                              return <span className="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.5 rounded">Novo</span>
+                            case 'confirmed':
+                              return <span className="bg-green-100 text-green-800 text-[9px] font-bold px-1.5 py-0.5 rounded">Confirmado</span>
+                            case 'preparing':
+                              return <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1.5 py-0.5 rounded">Preparo</span>
+                            case 'out_for_delivery':
+                              return <span className="bg-purple-100 text-purple-800 text-[9px] font-bold px-1.5 py-0.5 rounded">Rota</span>
+                            case 'delivered':
+                              return <span className="bg-gray-100 text-gray-800 text-[9px] font-bold px-1.5 py-0.5 rounded">Entregue</span>
+                            case 'cancelled':
+                              return <span className="bg-red-100 text-red-800 text-[9px] font-bold px-1.5 py-0.5 rounded">Cancelado</span>
+                            default:
+                              return <span className="bg-muted text-muted-foreground text-[9px] font-bold px-1.5 py-0.5 rounded">{status}</span>
+                          }
+                        }
+
+                        return (
+                          <div key={order.id} className="relative flex gap-3 flex-col border rounded-lg p-3 bg-card shadow-sm">
+                            <div className="absolute -left-[14px] top-4 bg-background p-0.5 rounded-full ring-4 ring-background z-10 text-[9px]">
+                              🍕
+                            </div>
+                            <div className="flex justify-between items-start">
+                              <span className="text-xs font-bold text-foreground">
+                                {new Date(order.created_at).toLocaleDateString('pt-BR')} —{' '}
+                                {new Date(order.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              {getStatusBadge(order.status)}
+                            </div>
+                            <p className="text-xs text-muted-foreground line-clamp-2">
+                              {itemsSummary || 'Sem itens'}
+                            </p>
+                            <div className="flex justify-between items-center text-xs pt-1.5 border-t border-muted text-muted-foreground">
+                              {order.delivery_neighborhood ? (
+                                <span className="truncate max-w-[150px]">📍 {order.delivery_neighborhood}</span>
+                              ) : (
+                                <span>Retirada</span>
+                              )}
+                              <span className="font-bold text-foreground">
+                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(order.total_cents / 100)}
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
               </TabsContent>

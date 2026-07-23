@@ -59,7 +59,7 @@ function DashboardShellInner({ children, brandName }: { children: React.ReactNod
   );
 }
 
-export function DashboardShell({ children, brandName = "dialogu." }: { children: React.ReactNode; brandName?: string }) {
+export function DashboardShell({ children, brandName = "G7 MENU" }: { children: React.ReactNode; brandName?: string }) {
   return (
     <AuthProvider>
       <DashboardShellInner brandName={brandName}>{children}</DashboardShellInner>

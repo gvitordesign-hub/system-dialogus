@@ -1,8 +1,8 @@
+import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { Inter } from "next/font/google";
-import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();
   const accountId = headersList.get('x-account-id');
   
-  let brandName = "dialogu.";
+  let brandName = "G7 MENU";
   if (accountId) {
     const supabase = await createClient();
     const { data } = await supabase
@@ -44,12 +44,16 @@ export async function generateMetadata(): Promise<Metadata> {
     }
   }
 
+  const isDefaultBrand = brandName === "G7 MENU";
+
   return {
     title: {
-      default: brandName,
+      default: isDefaultBrand ? "G7 MENU — Delivery Inteligente com Atendente IA no WhatsApp" : brandName,
       template: `%s — ${brandName}`,
     },
-    description: "Multi-tenant CRM for WhatsApp.",
+    description: isDefaultBrand
+      ? "Plataforma de delivery e cardápio digital com atendente de IA no WhatsApp para restaurantes, pizzarias, hamburguerias e lanchonetes."
+      : "Plataforma de delivery com atendente IA no WhatsApp.",
     robots: {
       index: false,
       follow: false,

@@ -1,4 +1,10 @@
 {
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "agent": "Agent",
+    "viewer": "Viewer"
+  },
   "LoginPage": {
     "titleAccept": "Sign in to accept",
     "titleWelcome": "Welcome back",
@@ -18,6 +24,8 @@
     "title": "dialogu.",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
+    "orders": "Orders",
+    "reports": "Reports",
     "notifications": "Notifications",
     "contacts": "Contacts",
     "pipelines": "Pipelines",
@@ -1215,7 +1223,29 @@
   },
   "Settings": {
     "pageTitle": "Settings",
-    "pageDesc": "Everything in one place — your account and your workspace. Pick a section to manage it.",
+    "pageDesc": "Everything in one place — your account and workspace. Choose a section to manage.",
+    "groups": {
+      "top": "Navigation",
+      "account": "Account",
+      "workspace": "Workspace"
+    },
+    "sections": {
+      "overview": "Overview",
+      "profile": "Your profile",
+      "security": "Login & security",
+      "appearance": "Appearance",
+      "branding": "Company branding",
+      "whatsapp": "WhatsApp",
+      "agents": "AI Agent",
+      "templates": "Message templates",
+      "quick-replies": "Quick replies",
+      "fields": "Fields & tags",
+      "deals": "Deals & currency",
+      "members": "Team members",
+      "api": "API keys",
+      "menu": "Digital Menu",
+      "delivery": "Delivery Settings"
+    },
     "overview": {
       "notSetup": "Not set up yet",
       "connected": "Connected",
@@ -1519,7 +1549,9 @@
       "fields": "Fields & tags",
       "deals": "Deals & currency",
       "members": "Team members",
-      "api": "API keys"
+      "api": "API keys",
+      "menu": "Menu",
+      "delivery": "Delivery Config"
     },
     "groups": {
       "account": "Account",

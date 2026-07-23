@@ -94,10 +94,82 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Erro ao criar perfil de proprietário: ${profileError.message}` }, { status: 500 })
     }
 
+    // 4. Criar agent_config padrão
+    const { data: agentData, error: agentError } = await supabaseAdmin
+      .from('agent_config')
+      .insert({
+        account_id: accountData.id,
+        agent_name: 'Ana',
+        enabled: false,
+        model_id: 'meta-llama/llama-3-8b-instruct:free',
+        instructions: ''
+      })
+      .select()
+      .single()
+
+    if (agentError) {
+      return NextResponse.json({ error: `Erro ao criar agent_config: ${agentError.message}` }, { status: 500 })
+    }
+
+    // 5. Criar business_hours padrão (Seg-Sex: 18-23, Sab: 18-00, Dom: 18-22)
+    const hoursToInsert = [
+      { account_id: accountData.id, day_of_week: 0, open_time: '18:00:00', close_time: '22:00:00', is_closed: false },
+      ...[1, 2, 3, 4, 5].map(day => ({
+        account_id: accountData.id,
+        day_of_week: day,
+        open_time: '18:00:00',
+        close_time: '23:00:00',
+        is_closed: false
+      })),
+      { account_id: accountData.id, day_of_week: 6, open_time: '18:00:00', close_time: '00:00:00', is_closed: false }
+    ]
+
+    const { error: hoursError } = await supabaseAdmin
+      .from('business_hours')
+      .upsert(hoursToInsert)
+
+    if (hoursError) {
+      return NextResponse.json({ error: `Erro ao criar business_hours: ${hoursError.message}` }, { status: 500 })
+    }
+
+    // 6. Criar 1 delivery_area padrão
+    const { data: areaData, error: areaError } = await supabaseAdmin
+      .from('delivery_areas')
+      .insert({
+        account_id: accountData.id,
+        name: 'Bairro Padrão',
+        fee_cents: 0,
+        min_order_cents: 0,
+        is_active: true
+      })
+      .select()
+      .single()
+
+    if (areaError) {
+      return NextResponse.json({ error: `Erro ao criar delivery_area: ${areaError.message}` }, { status: 500 })
+    }
+
+    // 7. Criar account_branding
+    const { error: brandingError } = await supabaseAdmin
+      .from('account_branding')
+      .insert({
+        account_id: accountData.id,
+        brand_name: accountName,
+        accent_theme: 'orange'
+      })
+
+    if (brandingError) {
+      return NextResponse.json({ error: `Erro ao criar branding da conta: ${brandingError.message}` }, { status: 500 })
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Cliente provisionado com sucesso.',
-      account: accountData
+      account: accountData,
+      user: userData.user,
+      agent: agentData,
+      hours: hoursToInsert.length,
+      area: areaData,
     })
 
   } catch (error: any) {

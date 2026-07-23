@@ -117,6 +117,48 @@ export default async function AdminAccountDetailPage({ params }: AdminAccountDet
     }
   }
 
+  // 3. Buscar agent_config e métricas de delivery da conta
+  let agentConfig = null
+  let deliveryMetrics = { orders_today: 0, revenue_today_cents: 0 }
+
+  if (isMockMode) {
+    agentConfig = {
+      agent_name: 'Ana',
+      enabled: true,
+      model_id: 'meta-llama/llama-3-8b-instruct:free'
+    }
+    deliveryMetrics = {
+      orders_today: 12,
+      revenue_today_cents: 48500 // R$ 485,00
+    }
+  } else {
+    const { supabaseAdmin } = await import('@/lib/ai/admin-client')
+    const adminDb = supabaseAdmin()
+
+    const { data: agentData } = await adminDb
+      .from('agent_config')
+      .select('*')
+      .eq('account_id', id)
+      .maybeSingle()
+
+    if (agentData) {
+      agentConfig = agentData
+    }
+
+    try {
+      const { data: metricsData } = await adminDb
+        .rpc('get_dashboard_metrics', { p_account_id: id })
+      if (metricsData) {
+        deliveryMetrics = {
+          orders_today: metricsData.orders_today ?? 0,
+          revenue_today_cents: metricsData.revenue_today_cents ?? 0
+        }
+      }
+    } catch (e) {
+      console.error('Error fetching admin dashboard metrics:', e)
+    }
+  }
+
   return (
     <AccountDetailClient
       initialAccount={account}
@@ -126,6 +168,8 @@ export default async function AdminAccountDetailPage({ params }: AdminAccountDet
       initialMembers={membersList}
       plans={plans}
       accountId={id}
+      agentConfig={agentConfig}
+      deliveryMetrics={deliveryMetrics}
     />
   )
 }

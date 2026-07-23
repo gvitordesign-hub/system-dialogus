@@ -4,6 +4,8 @@ import { DashboardShell } from "./dashboard-shell"
 import { createClient } from "@/lib/supabase/server"
 import { loadAccountBranding } from "@/lib/branding/loader"
 
+import { OrderNotifications } from "@/components/orders/order-notifications"
+
 // Accent theme variables matching globals.css
 const themeColors: Record<string, { primary: string; ring: string }> = {
   violet: { primary: '262.1 83.3% 57.8%', ring: '262.1 83.3% 57.8%' },
@@ -13,11 +15,12 @@ const themeColors: Record<string, { primary: string; ring: string }> = {
   rose: { primary: '346.8 77.2% 49.8%', ring: '346.8 77.2% 49.8%' }
 }
 
+
 export async function generateMetadata(): Promise<Metadata> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   
-  let brandName = "dialogu."
+  let brandName = "G7 MENU"
   if (user) {
     const { data: profile } = await supabase
       .from('profiles')
@@ -58,7 +61,7 @@ export default async function DashboardLayout({
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   
-  let brandName = "dialogu."
+  let brandName = "G7 MENU"
   let accentTheme = "violet"
 
   if (user) {
@@ -86,6 +89,7 @@ export default async function DashboardLayout({
           --ring: ${colors.ring};
         }
       `}} />
+      <OrderNotifications />
       <DashboardShell brandName={brandName}>
         {children}
       </DashboardShell>

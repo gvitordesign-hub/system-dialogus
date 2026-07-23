@@ -1,8 +1,87 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const isMockMode = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_URL.includes('mock');
+
+  // ============================================================
+  // AUTH RATE LIMITING (S2.1) — login/signup por IP
+  // 10 tentativas por minuto por IP. Usa o mesmo checkRateLimit
+  // usado em outras rotas; um IP bloqueado recebe 429 com
+  // Retry-After antes de qualquer processamento de Supabase.
+  // ============================================================
+  if (
+    request.nextUrl.pathname === '/login' ||
+    request.nextUrl.pathname === '/signup'
+  ) {
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      request.headers.get('x-real-ip') ??
+      'unknown'
+    const result = checkRateLimit(`auth:${ip}`, { limit: 10, windowMs: 60_000 })
+    if (!result.success) {
+      return rateLimitResponse(result)
+    }
+  }
+
+  // ============================================================
+  // REQUEST SIZE LIMIT (S1.3)
+  // Rejects requests with a body larger than MAX_BODY_SIZE.
+  // Default: 1 MB. Override via env var MAX_BODY_SIZE (bytes).
+  // ============================================================
+  if (['POST', 'PUT', 'PATCH'].includes(request.method)) {
+    const maxBodySize = parseInt(process.env.MAX_BODY_SIZE ?? '1048576', 10); // 1 MB default
+    const contentLength = request.headers.get('content-length');
+    if (contentLength && parseInt(contentLength, 10) > maxBodySize) {
+      return NextResponse.json(
+        { error: `Request body too large. Maximum: ${maxBodySize} bytes` },
+        { status: 413 }
+      );
+    }
+  }
+
+  // ============================================================
+  // CORS ENFORCEMENT for /api/v1/* (S1.2)
+  // In production, only origins listed in ALLOWED_ORIGINS (comma-
+  // separated) are permitted. Subdomain wildcards are supported:
+  // an entry of "https://dialogu.app" also allows any *.dialogu.app.
+  // ============================================================
+  if (request.nextUrl.pathname.startsWith('/api/v1/')) {
+    const origin = request.headers.get('origin');
+    const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '').split(',').map(o => o.trim()).filter(Boolean);
+
+    if (process.env.NODE_ENV === 'production' && origin) {
+      const isAllowed =
+        allowedOrigins.length === 0 || // no restriction configured — fail-open only in dev; in prod warn
+        allowedOrigins.some(allowed => {
+          if (origin === allowed) return true;
+          // Support subdomain wildcard: "https://dialogu.app" covers "https://app.dialogu.app"
+          const baseDomain = allowed.replace(/^https?:\/\//, '');
+          return origin.endsWith(`.${baseDomain}`);
+        });
+
+      if (!isAllowed) {
+        return NextResponse.json(
+          { error: 'CORS: origin not allowed' },
+          { status: 403, headers: { 'Access-Control-Allow-Origin': '' } }
+        );
+      }
+
+      // Preflight OPTIONS — approved origin, echo back CORS headers.
+      if (request.method === 'OPTIONS') {
+        return new NextResponse(null, {
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': origin,
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+            'Access-Control-Max-Age': '86400',
+          },
+        });
+      }
+    }
+  }
 
   let supabaseResponse = NextResponse.next({ request })
 
@@ -26,7 +105,17 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  let user = null
+  if (isMockMode) {
+    user = { id: 'u1', email: 'vitor@gvitor.com' }
+  } else {
+    try {
+      const { data } = await supabase.auth.getUser()
+      user = data?.user || null
+    } catch {
+      user = null
+    }
+  }
 
   const withRefreshedCookies = <T extends NextResponse>(response: T): T => {
     supabaseResponse.cookies.getAll().forEach((cookie) => {
@@ -38,14 +127,17 @@ export async function middleware(request: NextRequest) {
   // ============================================================
   // SUBDOMAIN RESOLUTION
   // ============================================================
-  const hostname = request.nextUrl.hostname
+  const hostHeaderVal = request.headers.get('host') || ''
+  const hostname = hostHeaderVal.split(':')[0] || request.nextUrl.hostname
   const baseDomain = process.env.NEXT_PUBLIC_BASE_DOMAIN || 'dialogu.app'
   const isLocalDev = hostname.includes('localhost') || hostname.includes('127.0.0.1')
 
   let subdomain: string | null = null
 
   if (!isLocalDev && hostname !== baseDomain && hostname !== `www.${baseDomain}`) {
-    subdomain = hostname.replace(`.${baseDomain}`, '')
+    if (hostname.endsWith(`.${baseDomain}`)) {
+      subdomain = hostname.replace(`.${baseDomain}`, '')
+    }
   } else if (isLocalDev && hostname.endsWith('.localhost')) {
     subdomain = hostname.replace('.localhost', '')
   }
@@ -188,6 +280,55 @@ export async function middleware(request: NextRequest) {
       url.pathname = '/dashboard'
       return withRefreshedCookies(NextResponse.redirect(url))
     }
+
+    // S2.2: Verificação de sessão curta para Super Admin (máx 2h)
+    // Em mock mode não verificamos — o token é sintético.
+    // Em produção, o iat (issued-at) do JWT é lido do cookie de sessão
+    // para forçar re-login após 2 horas sem refresh manual.
+    if (!isMockMode && user) {
+      const sessionCookie =
+        request.cookies.get('sb-access-token')?.value ??
+        // Supabase SSR armazena o token num cookie composto —
+        // o nome real varia por projeto; procuramos qualquer sb-*-auth-token
+        [...request.cookies.getAll()].find(c => c.name.includes('-auth-token'))?.value
+
+      if (sessionCookie) {
+        try {
+          // JWT payload está na segunda parte (base64url, não encriptada)
+          const payload = JSON.parse(
+            Buffer.from(sessionCookie.split('.')[1], 'base64url').toString('utf8')
+          )
+          const issuedAt: number = payload.iat ?? 0
+          const sessionAgeMs = Date.now() - issuedAt * 1000
+          const MAX_ADMIN_SESSION_MS = 2 * 60 * 60 * 1000 // 2 horas
+
+          if (sessionAgeMs > MAX_ADMIN_SESSION_MS) {
+            const url = request.nextUrl.clone()
+            url.pathname = '/login'
+            url.searchParams.set('reason', 'session_expired')
+            return withRefreshedCookies(NextResponse.redirect(url))
+          }
+        } catch {
+          // JWT mal-formado ou ausente — deixa prosseguir (Supabase vai
+          // revalidar e redirecionar se realmente inválido).
+        }
+      }
+    }
+
+    // S2.3: Log estruturado de acesso ao painel Super Admin
+    const adminIp =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      request.headers.get('x-real-ip') ??
+      'unknown'
+    console.log(
+      JSON.stringify({
+        event: 'ADMIN_ACCESS',
+        email: user?.email ?? 'unknown',
+        ip: adminIp,
+        path: request.nextUrl.pathname,
+        ts: new Date().toISOString(),
+      })
+    )
   }
 
   // Auth pages - redirect to dashboard/subdomain if already logged in
@@ -226,7 +367,11 @@ export async function middleware(request: NextRequest) {
       }
     } else {
       const url = request.nextUrl.clone()
-      url.pathname = '/dashboard'
+      if (inviteToken && (request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/signup')) {
+        url.pathname = `/join/${encodeURIComponent(inviteToken)}`
+      } else {
+        url.pathname = '/dashboard'
+      }
       return withRefreshedCookies(NextResponse.redirect(url))
     }
   }

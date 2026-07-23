@@ -9,6 +9,7 @@ import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
+import { engineSendText } from '@/lib/automations/meta-send'
 import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
@@ -798,12 +799,57 @@ async function processMessage(
     }).catch((err) => console.error('[automations] dispatch failed:', err))
   }
 
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
-  // flow runner did NOT consume (flows win over the LLM), and only when
-  // the account has enabled it. Awaited inside `after()` (same reason as
-  // the webhook dispatch below); `dispatchInboundToAiReply` owns its
-  // eligibility gates + try/catch and never throws.
-  if (!flowConsumed && !interactiveReplyId && inboundText.trim()) {
+  // Processa clique de categoria do cardápio (se for interativo do delivery)
+  let isMenuCatTap = false
+  if (interactiveReplyId && interactiveReplyId.startsWith('menu_cat_')) {
+    isMenuCatTap = true
+    const catId = interactiveReplyId.replace('menu_cat_', '')
+    try {
+      const { data: category } = await supabaseAdmin()
+        .from('menu_categories')
+        .select('name, menu_items(*)')
+        .eq('id', catId)
+        .single()
+
+      if (category) {
+        const items = (category.menu_items || []).filter((i: any) => i.is_available)
+        let responseText = `📋 *${category.name}*:\n\n`
+        if (items.length === 0) {
+          responseText += 'Nenhum item disponível nesta categoria no momento.'
+        } else {
+          responseText += items
+            .map(
+              (i: any) =>
+                `• *${i.name}* — R$ ${(i.price_cents / 100).toFixed(2)}${
+                  i.description ? '\n  ' + i.description : ''
+                }${i.ingredients ? '\n  _Ingredientes: ' + i.ingredients + '_' : ''}`
+            )
+            .join('\n\n')
+        }
+
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId: conversation.id,
+          contactId: contactRecord.id,
+          text: responseText,
+        })
+      }
+    } catch (e) {
+      console.error('[webhook] Falha ao processar clique na categoria do cardápio:', e)
+    }
+  }
+
+  // Verifica se a conta possui configuração de delivery
+  const { data: agentConf } = await supabaseAdmin()
+    .from('agent_config')
+    .select('agent_name')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  const isDeliveryAccount = !!agentConf?.agent_name
+
+  // AI auto-reply. Runs only for plain-text inbound or non-category interactive taps if delivery account.
+  if (!flowConsumed && !isMenuCatTap && (!interactiveReplyId || isDeliveryAccount) && inboundText.trim()) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,

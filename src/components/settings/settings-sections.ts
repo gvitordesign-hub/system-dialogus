@@ -12,6 +12,8 @@ import {
   Bot,
   Zap,
   Building2,
+  BookOpen,
+  Truck,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -37,6 +39,8 @@ export const SETTINGS_SECTIONS = [
   'deals',
   'members',
   'api',
+  'menu',
+  'delivery',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -65,6 +69,8 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
   deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },
   members: { id: 'members', label: 'Team members', icon: UsersRound, group: 'workspace' },
   api: { id: 'api', label: 'API keys', icon: KeyRound, group: 'workspace' },
+  menu: { id: 'menu', label: 'Cardápio', icon: BookOpen, group: 'workspace' },
+  delivery: { id: 'delivery', label: 'Config. Delivery', icon: Truck, group: 'workspace' },
 };
 
 export const RAIL_GROUPS: { label: string | null; group: SectionMeta['group'] }[] = [

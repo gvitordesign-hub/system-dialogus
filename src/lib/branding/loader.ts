@@ -26,14 +26,14 @@ export async function loadAccountBranding(accountId?: string | null): Promise<Ac
       .maybeSingle()
       
     return {
-      brandName: account?.name || 'dialogu.',
+      brandName: account?.name || 'G7 MENU',
       accentTheme: DEFAULT_THEME,
       logoUrl: null,
     }
   }
   
   return {
-    brandName: data.brand_name || 'dialogu.',
+    brandName: data.brand_name || 'G7 MENU',
     accentTheme: data.accent_theme || DEFAULT_THEME,
     logoUrl: data.logo_url || null,
   }

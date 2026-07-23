@@ -48,7 +48,7 @@ interface HeaderProps {
 
 import { useTranslations } from "next-intl";
 
-export function Header({ onOpenSidebar, brandName = "dialogu." }: HeaderProps) {
+export function Header({ onOpenSidebar, brandName = "G7 MENU" }: HeaderProps) {
   const t = useTranslations("Header");
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
@@ -82,6 +82,15 @@ export function Header({ onOpenSidebar, brandName = "dialogu." }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-1.5">
+        {/* Status Badge Meta WhatsApp Cloud API */}
+        <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium mr-2">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span>Meta API Oficial</span>
+        </div>
+
         <ModeToggle />
 
         <div className="h-5 w-px bg-border/60 mx-0.5" />

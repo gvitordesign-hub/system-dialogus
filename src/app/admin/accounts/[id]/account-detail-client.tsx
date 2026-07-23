@@ -19,7 +19,10 @@ import {
   Check,
   Save,
   Link2,
-  Trash2
+  Trash2,
+  Bot,
+  ClipboardList,
+  DollarSign
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -42,6 +45,8 @@ interface AccountDetailClientProps {
   initialMembers: any[]
   plans: any[]
   accountId: string
+  agentConfig?: any
+  deliveryMetrics?: any
 }
 
 export function AccountDetailClient({
@@ -51,7 +56,9 @@ export function AccountDetailClient({
   initialMetrics,
   initialMembers,
   plans,
-  accountId
+  accountId,
+  agentConfig,
+  deliveryMetrics
 }: AccountDetailClientProps) {
   const router = useRouter()
   
@@ -268,6 +275,106 @@ export function AccountDetailClient({
           </p>
         </div>
       </div>
+
+      {/* Delivery Metrics */}
+      <div className="space-y-3">
+        <h3 className="text-base font-bold tracking-tight text-[#6c5ce7] flex items-center gap-1.5">
+          🛵 Operação de Delivery
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="shadow-sm border border-[#6c5ce7]/20">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase">Pedidos Hoje</CardTitle>
+              <ClipboardList className="h-4 w-4 text-[#6c5ce7]" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{deliveryMetrics?.orders_today ?? 0}</div>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Pedidos registrados hoje</p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border border-[#6c5ce7]/20">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase">Faturamento Hoje</CardTitle>
+              <DollarSign className="h-4 w-4 text-[#6c5ce7]" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                  (deliveryMetrics?.revenue_today_cents ?? 0) / 100
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Faturamento bruto hoje</p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border border-[#6c5ce7]/20">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase">Agente IA</CardTitle>
+              <Bot className="h-4 w-4 text-[#6c5ce7]" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-lg font-bold flex items-center gap-1.5 truncate">
+                {agentConfig?.agent_name || 'Ana'}
+                {agentConfig?.enabled ? (
+                  <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Ativo</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-rose-500 bg-rose-500/10 px-1.5 py-0.5 rounded">Inativo</span>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground truncate mt-0.5" title={agentConfig?.model_id}>
+                {agentConfig?.model_id || 'meta-llama/llama-3-8b-instruct:free'}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border border-[#6c5ce7]/20">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase">Conexão WhatsApp</CardTitle>
+              <Smartphone className="h-4 w-4 text-[#6c5ce7]" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-lg font-bold flex items-center gap-1.5">
+                {initialWhatsappConfig?.status === 'connected' ? (
+                  <span className="text-emerald-500 flex items-center gap-1">Conectado</span>
+                ) : (
+                  <span className="text-rose-500 flex items-center gap-1">Desconectado</span>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground truncate mt-0.5" title={initialWhatsappConfig?.phone_number_id}>
+                ID: {initialWhatsappConfig?.phone_number_id || 'Não conectado'}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Actions panel */}
+        <Card className="shadow-sm border p-4 flex flex-wrap items-center justify-between gap-4 mt-2 bg-muted/20">
+          <div className="space-y-0.5">
+            <h4 className="text-xs font-bold text-foreground">Ações da Operação</h4>
+            <p className="text-[11px] text-muted-foreground">Teste e aprove as configurações do agente ou gerencie o cardápio.</p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <Button
+              size="sm"
+              onClick={() => router.push(`/admin/accounts/${accountId}/test-agent`)}
+              className="bg-[#6c5ce7] text-white hover:bg-[#6c5ce7]/90 text-xs h-8"
+            >
+              🔄 Testar Agente
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => toast.info('Visualização do cardápio está disponível no menu do cliente.')}
+              className="text-xs h-8"
+            >
+              📋 Ver Cardápio
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      <hr className="border-border my-6" />
 
       {/* Metrics Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -572,7 +679,7 @@ export function AccountDetailClient({
                   </Button>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-normal">
-                  Muda o status da conta para 'canceled' mantendo os dados preservados no banco para auditoria posterior.
+                  Muda o status da conta para &apos;canceled&apos; mantendo os dados preservados no banco para auditoria posterior.
                 </p>
               </div>
 

@@ -57,6 +57,10 @@ export interface Account {
   name: string;
   /** auth.users.id of the immutable owner. */
   owner_user_id: string;
+  business_phone?: string | null;
+  business_address?: string | null;
+  delivery_instructions?: string | null;
+  default_delivery_fee_cents?: number;
   created_at: string;
   updated_at: string;
 }
@@ -637,6 +641,7 @@ export interface AgentConfig {
   openrouter_key?: string;
   model_id: string;
   instructions: string;
+  agent_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -670,3 +675,103 @@ export interface QuickReply {
   created_at: string;
   updated_at: string;
 }
+
+// ============================================================
+// DELIVERY PLATFORM TYPES (migration 039)
+// ============================================================
+
+export type OrderStatus = 'new' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled';
+
+export interface Plan {
+  id: string;
+  name: string;
+  max_menu_items: number | null;
+  price_cents: number;
+}
+
+export interface MenuCategory {
+  id: string;
+  account_id: string;
+  name: string;
+  description?: string;
+  position: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  items?: MenuItem[];
+}
+
+export interface MenuItem {
+  id: string;
+  account_id: string;
+  category_id: string;
+  name: string;
+  description?: string;
+  price_cents: number;
+  ingredients?: string;
+  image_url?: string;
+  is_available: boolean;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Order {
+  id: string;
+  account_id: string;
+  contact_id: string | null;
+  conversation_id: string | null;
+  status: OrderStatus;
+  total_cents: number;
+  delivery_fee_cents: number;
+  delivery_address?: string;
+  delivery_neighborhood?: string;
+  payment_method: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+  contact?: Contact;
+  items?: OrderItem[];
+  events?: OrderEvent[];
+}
+
+export interface OrderItem {
+  id: string;
+  account_id: string;
+  order_id: string;
+  menu_item_id: string | null;
+  item_name: string;
+  quantity: number;
+  unit_price_cents: number;
+  total_cents: number;
+  notes?: string;
+}
+
+export interface DeliveryArea {
+  id: string;
+  account_id: string;
+  name: string;
+  fee_cents: number;
+  min_order_cents: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface BusinessHours {
+  id: string;
+  account_id: string;
+  day_of_week: number;
+  open_time: string;
+  close_time: string;
+  is_closed: boolean;
+}
+
+export interface OrderEvent {
+  id: string;
+  order_id: string;
+  event_type: string;
+  description?: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+

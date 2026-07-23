@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { SettingsPanelHead } from './settings-panel-head';
 import type { AgentConfig, AgentKnowledge } from '@/types';
+import { useAuth } from '@/hooks/use-auth';
 
 const MASKED_KEY = '••••••••';
 
@@ -35,6 +36,7 @@ const DEFAULT_MODELS = [
 ];
 
 export function AgentSettings() {
+  const { isSuperAdmin } = useAuth();
   const [loading, setLoading] = useState(true);
   const [savingConfig, setSavingConfig] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
@@ -250,13 +252,18 @@ export function AgentSettings() {
     <div className="space-y-6">
       <SettingsPanelHead
         title="AI Agent (WhatsApp)"
-        description="Configure o comportamento de atendimento inteligente e a base de conhecimento do seu assistente virtual."
+        description={
+          isSuperAdmin
+            ? "Configure o comportamento de atendimento inteligente e a base de conhecimento do seu assistente virtual."
+            : "Gerencie a base de conhecimento do seu assistente virtual para responder aos clientes."
+        }
       />
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className={isSuperAdmin ? "grid grid-cols-1 xl:grid-cols-2 gap-6" : "space-y-6"}>
         
         {/* COLUNA ESQUERDA: CONFIGURAÇÕES E CHAVES */}
-        <div className="space-y-6">
+        {isSuperAdmin && (
+          <div className="space-y-6">
           <Card className="border-border bg-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">
@@ -395,6 +402,7 @@ export function AgentSettings() {
             </CardContent>
           </Card>
         </div>
+        )}
 
         {/* COLUNA DIREITA: BASE DE CONHECIMENTO (RAG) */}
         <div className="space-y-6">

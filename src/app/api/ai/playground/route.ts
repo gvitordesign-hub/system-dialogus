@@ -7,23 +7,59 @@ import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
 import { AiError, type ChatMessage } from '@/lib/ai/types'
+import { buildDeliverySystemPrompt } from '@/lib/ai/delivery-prompt'
 
 // Keep the tested transcript bounded, mirroring the live context window.
 const MAX_TURNS = 20
 
-/**
- * POST /api/ai/playground  (agent+)
- *
- * Test-chat with the account's agent WITHOUT touching WhatsApp. Runs the
- * exact same path the auto-reply bot uses — knowledge-base retrieval +
- * `auto_reply` system prompt + the configured provider — so what you see
- * here is what a real customer would get. Reads the config even when the
- * master switch is off (requireActive:false) so you can try it before
- * going live. Stateless: the client sends the running transcript each turn.
- */
+// GET /api/ai/playground
+// Retorna metadados do agente de delivery e o prompt atual para fins de debug
+export async function GET(request: Request) {
+  try {
+    const { supabase, accountId } = await requireRole('agent')
+
+    const { data: agentConfig } = await supabase
+      .from('agent_config')
+      .select('agent_name')
+      .eq('account_id', accountId)
+      .maybeSingle()
+
+    const { data: account } = await supabase
+      .from('accounts')
+      .select('name')
+      .eq('id', accountId)
+      .maybeSingle()
+
+    const isDelivery = !!agentConfig?.agent_name
+    let systemPrompt = ''
+
+    if (isDelivery) {
+      systemPrompt = await buildDeliverySystemPrompt(accountId, undefined, supabase)
+    } else {
+      const config = await loadAiConfig(supabase, accountId, { requireActive: false })
+      systemPrompt = buildSystemPrompt({
+        userPrompt: config?.systemPrompt || '',
+        mode: 'auto_reply',
+        knowledge: [],
+      })
+    }
+
+    return NextResponse.json({
+      isDelivery,
+      agentName: agentConfig?.agent_name || 'Ana',
+      businessName: account?.name || 'Estabelecimento',
+      systemPrompt,
+    })
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+}
+
+// POST /api/ai/playground (agent+)
+// Chat de teste stateless
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('agent')
+    const { supabase, accountId: sessionAccountId, userId } = await requireRole('agent')
 
     const limit = checkRateLimit(`ai-playground:${userId}`, RATE_LIMITS.aiDraft)
     if (!limit.success) return rateLimitResponse(limit)
@@ -33,6 +69,17 @@ export async function POST(request: Request) {
     if (!rawMessages) {
       return NextResponse.json({ error: 'messages is required' }, { status: 400 })
     }
+
+    // Permitir que o Super Admin passe o ID da conta a ser testada
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('is_super_admin')
+      .eq('user_id', userId)
+      .maybeSingle()
+
+    const accountId = (profile?.is_super_admin && body?.accountId)
+      ? body.accountId
+      : sessionAccountId
 
     const messages: ChatMessage[] = rawMessages
       .filter(
@@ -62,6 +109,7 @@ export async function POST(request: Request) {
         status: 400,
       })
     })
+
     if (!config) {
       return NextResponse.json(
         {
@@ -72,17 +120,32 @@ export async function POST(request: Request) {
       )
     }
 
-    const knowledge = await retrieveKnowledge(
-      supabase,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    // 1. Verifica se a conta possui configuração de delivery
+    const { data: agentConfig } = await supabase
+      .from('agent_config')
+      .select('agent_name')
+      .eq('account_id', accountId)
+      .maybeSingle()
+
+    let systemPrompt = ''
+
+    if (agentConfig?.agent_name) {
+      // 2. Modo Delivery: Constrói prompt de delivery dinamicamente
+      systemPrompt = await buildDeliverySystemPrompt(accountId, undefined, supabase)
+    } else {
+      // 3. Modo CRM Geral: Constrói prompt padrão com base de conhecimento
+      const knowledge = await retrieveKnowledge(
+        supabase,
+        accountId,
+        config,
+        latestUserMessage(messages),
+      )
+      systemPrompt = buildSystemPrompt({
+        userPrompt: config.systemPrompt,
+        mode: 'auto_reply',
+        knowledge,
+      })
+    }
 
     const { text, handoff } = await generateReply({ config, systemPrompt, messages })
     return NextResponse.json({ reply: text, handoff })

@@ -1,6 +1,23 @@
-dialogu.app, *.dialogu.app {
+{$DOMAIN}, *.{$DOMAIN} {
     reverse_proxy app:3000
+
     tls {
         dns cloudflare {env.CF_API_TOKEN}
+    }
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+
+    header /api/whatsapp/webhook* {
+        Access-Control-Allow-Origin *
+    }
+
+    log {
+        output file /data/access.log
+        format json
     }
 }

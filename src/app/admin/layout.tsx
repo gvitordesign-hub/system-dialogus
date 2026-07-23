@@ -14,7 +14,7 @@ import {
 import { DialoguLogo } from '@/components/ui/dialogu-logo'
 
 export const metadata = {
-  title: 'dialogu. - Super Admin Panel',
+  title: 'G7 MENU — Painel Super Admin',
   robots: {
     index: false,
     follow: false,
@@ -39,7 +39,7 @@ export default async function AdminLayout({
         <div className="flex h-16 items-center px-6 border-b gap-2">
           <DialoguLogo className="h-7 w-7" />
           <div>
-            <h1 className="font-bold text-sm leading-tight">dialogu.</h1>
+            <h1 className="font-bold text-sm leading-tight">G7 MENU</h1>
             <span className="text-xs text-muted-foreground font-semibold">Super Admin</span>
           </div>
         </div>
