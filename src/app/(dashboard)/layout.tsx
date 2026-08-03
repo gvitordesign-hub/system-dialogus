@@ -1,5 +1,6 @@
 import React from "react"
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 import { DashboardShell } from "./dashboard-shell"
 import { createClient } from "@/lib/supabase/server"
 import { loadAccountBranding } from "@/lib/branding/loader"
@@ -60,7 +61,11 @@ export default async function DashboardLayout({
 }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
+
+  if (!user) {
+    redirect('/login')
+  }
+
   let brandName = "G7 MENU"
   let accentTheme = "violet"
 

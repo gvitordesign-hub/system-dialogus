@@ -123,6 +123,7 @@ export async function GET(
       }
     )
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Erro interno no servidor.' }, { status: 500 })
+    console.error('[menu route] Error fetching menu:', err)
+    return NextResponse.json({ error: 'Erro interno no servidor.' }, { status: 500 })
   }
 }

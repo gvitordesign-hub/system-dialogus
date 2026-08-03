@@ -1,5 +1,5 @@
 -- ============================================================
--- Migration 039_delivery_schema
+-- Migration 042_delivery_schema
 -- SaaS Multi-Tenant Delivery Schema for DELIVERY Platform
 -- ============================================================
 
@@ -116,6 +116,9 @@ CREATE INDEX IF NOT EXISTS idx_orders_contact ON public.orders(contact_id);
 CREATE INDEX IF NOT EXISTS idx_menu_items_account ON public.menu_items(account_id, category_id);
 CREATE INDEX IF NOT EXISTS idx_order_events_order ON public.order_events(order_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON public.order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_menu_item ON public.order_items(menu_item_id);
+CREATE INDEX IF NOT EXISTS idx_business_hours_account ON public.business_hours(account_id);
+CREATE INDEX IF NOT EXISTS idx_delivery_areas_account ON public.delivery_areas(account_id);
 
 -- 4. ROW LEVEL SECURITY (RLS)
 ALTER TABLE public.menu_categories ENABLE ROW LEVEL SECURITY;
@@ -398,3 +401,19 @@ $$;
 
 ALTER FUNCTION public.get_customer_order_history(UUID, UUID) OWNER TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_customer_order_history(UUID, UUID) TO authenticated, service_role;
+
+-- 6. AUTO-UPDATE TRIGGERS FOR updated_at COLUMNS
+DROP TRIGGER IF EXISTS set_updated_at_menu_categories ON public.menu_categories;
+CREATE TRIGGER set_updated_at_menu_categories
+  BEFORE UPDATE ON public.menu_categories
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS set_updated_at_menu_items ON public.menu_items;
+CREATE TRIGGER set_updated_at_menu_items
+  BEFORE UPDATE ON public.menu_items
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS set_updated_at_orders ON public.orders;
+CREATE TRIGGER set_updated_at_orders
+  BEFORE UPDATE ON public.orders
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();

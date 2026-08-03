@@ -5,14 +5,10 @@ import {
   Bot, 
   ShoppingBag, 
   Zap, 
-  QrCode, 
   ArrowRight, 
   Check, 
   Palette, 
-  Smartphone,
-  ShieldCheck,
   TrendingUp,
-  Clock
 } from 'lucide-react'
 import { G7MenuLogo } from '@/components/ui/g7-menu-logo'
 import { Button } from '@/components/ui/button'
@@ -389,9 +385,9 @@ export default function LandingPage() {
           </div>
 
           <div className="flex gap-6">
-            <a href="#" className="hover:text-orange-400 transition-colors">Termos de Uso</a>
-            <a href="#" className="hover:text-orange-400 transition-colors">Privacidade</a>
-            <a href="#" className="hover:text-orange-400 transition-colors">Suporte Sucesso do Cliente</a>
+            <Link href="/terms" className="hover:text-orange-400 transition-colors">Termos de Uso</Link>
+            <Link href="/privacy" className="hover:text-orange-400 transition-colors">Privacidade</Link>
+            <Link href="/support" className="hover:text-orange-400 transition-colors">Suporte Sucesso do Cliente</Link>
           </div>
         </div>
       </footer>

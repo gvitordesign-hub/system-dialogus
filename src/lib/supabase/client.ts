@@ -124,7 +124,12 @@ let browserClient: SupabaseClient | undefined;
 let mockClient: any;
 
 export function createClient() {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('mock')) {
+  const isMockEnv = process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('mock')
+  if (isMockEnv && process.env.NODE_ENV === 'production') {
+    throw new Error('Mock mode is not allowed in production. Set NEXT_PUBLIC_SUPABASE_URL to a real Supabase project URL.')
+  }
+
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !isMockEnv) {
     if (browserClient) return browserClient;
     browserClient = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,

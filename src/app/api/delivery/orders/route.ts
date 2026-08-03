@@ -5,6 +5,8 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 export async function GET(request: Request) {
   try {
     const { supabase, accountId } = await getCurrentAccount()
+    await requireRole('agent')
+
     const { searchParams } = new URL(request.url)
     const statusFilter = searchParams.get('status')
 
@@ -44,6 +46,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const { supabase, accountId } = await getCurrentAccount()
+    await requireRole('agent')
 
     const body = await request.json().catch(() => null)
     if (!body || !body.customer_name || !body.customer_phone) {
@@ -99,6 +102,11 @@ export async function POST(request: Request) {
 
       if (itemsError) {
         console.error('[orders route] Erro ao inserir order_items:', itemsError)
+
+        // Rollback: remove the order since items failed
+        await supabase.from('orders').delete().eq('id', newOrder.id)
+
+        return NextResponse.json({ error: 'Erro ao inserir itens do pedido. Pedido cancelado.' }, { status: 500 })
       }
     }
 

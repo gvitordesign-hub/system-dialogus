@@ -53,7 +53,12 @@ const INITIAL_WHATSAPP_CONFIG = {
 };
 
 export async function createClient() {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('mock')) {
+  const isMockEnv = process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('mock')
+  if (isMockEnv && process.env.NODE_ENV === 'production') {
+    throw new Error('Mock mode is not allowed in production. Set NEXT_PUBLIC_SUPABASE_URL to a real Supabase project URL.')
+  }
+
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !isMockEnv) {
     const cookieStore = await cookies()
     return createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
