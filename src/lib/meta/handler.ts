@@ -1,7 +1,8 @@
 import { supabaseAdmin } from '../ai/admin-client';
 import { WebhookContext } from './types';
-import { sendTextMessage } from './client';
-import { dispatchInboundToAiReply } from '../ai/auto-reply';
+import { downloadMetaMedia } from './media';
+import { transcribeAudio } from '../ai/stt';
+import { scheduleDebouncedAiReply } from './debounce';
 
 /**
  * Processa o payload do Webhook POST da Meta WhatsApp Cloud API.
@@ -78,10 +79,30 @@ async function handleIncomingMessage(
     console.warn(`[meta/handler] Erro ao verificar dedup para ${waMessageId}:`, dedupErr);
   }
 
-  // 2. Extrair texto da mensagem (Suporte inicial para mensagens de texto e respostas de botão)
+  // 2. Extrair texto da mensagem (Suporte para texto, áudio transcrito STT e respostas interativas)
   let textContent = '';
+  let contentType = 'text';
+
   if (msg.type === 'text' && msg.text?.body) {
     textContent = msg.text.body;
+  } else if (msg.type === 'audio' && msg.audio?.id) {
+    contentType = 'audio';
+    console.log(`[meta/handler] Baixando e transcrevendo áudio ${msg.audio.id}...`);
+    const downloaded = await downloadMetaMedia(msg.audio.id, ctx.credentials.accessToken);
+    if (downloaded) {
+      const transcribed = await transcribeAudio({
+        buffer: downloaded.buffer,
+        mimeType: downloaded.mimeType,
+      });
+      if (transcribed) {
+        console.log(`[meta/handler] Áudio transcrito com sucesso: "${transcribed.slice(0, 50)}..."`);
+        textContent = `[Áudio: "${transcribed}"]`;
+      } else {
+        textContent = `[Áudio recebido (falha na transcrição)]`;
+      }
+    } else {
+      textContent = `[Áudio recebido (falha no download)]`;
+    }
   } else if (msg.type === 'interactive') {
     if (msg.interactive?.type === 'button_reply') {
       textContent = msg.interactive.button_reply.title || msg.interactive.button_reply.id;
@@ -91,7 +112,7 @@ async function handleIncomingMessage(
   } else if (msg.type === 'button' && msg.button?.text) {
     textContent = msg.button.text;
   } else {
-    // Para mídias (imagem, áudio, etc.), registra uma notificação textual básica
+    // Para mídias genéricas (imagem, documento, etc.), registra uma notificação textual básica
     textContent = `[Mensagem do tipo: ${msg.type}]`;
   }
 
@@ -169,15 +190,14 @@ async function handleIncomingMessage(
     conversation_id: conversationId,
     sender_type: 'contact',
     content_text: textContent,
-    content_type: 'text',
+    content_type: contentType,
     status: 'delivered',
   });
 
   // 6. Atualizar updated_at da conversa
   await db.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
 
-  // 7. Disparar Atendimento IA se elegível
-  // Obter o owner da account para os logs de auditoria
+  // 7. Agendar atendimento por IA com Debounce (agrupa mensagens em 4s)
   const { data: ownerProfile } = await db
     .from('profiles')
     .select('id')
@@ -187,7 +207,7 @@ async function handleIncomingMessage(
 
   const configOwnerUserId = ownerProfile?.id || 'system';
 
-  await dispatchInboundToAiReply({
+  scheduleDebouncedAiReply({
     accountId: ctx.accountId,
     conversationId,
     contactId,

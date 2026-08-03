@@ -27,7 +27,7 @@ vi.mock('./admin-client', () => ({
     from: (table: string) => {
       if (table === 'automations') {
         // .select().eq().eq().in().limit() → active auto-responders
-        const chain = {
+        const chain: any = {
           select: () => chain,
           eq: () => chain,
           in: () => chain,
@@ -36,19 +36,54 @@ vi.mock('./admin-client', () => ({
         }
         return chain
       }
+
+      if (table === 'menu_items') {
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          then: (cb: any) => Promise.resolve({ data: null, count: 0, error: null }).then(cb),
+        }
+        return chain
+      }
+
+      if (table === 'agent_config') {
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          maybeSingle: () => Promise.resolve({ data: null, error: null }),
+        }
+        return chain
+      }
+
+      if (table === 'contacts') {
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          maybeSingle: () => Promise.resolve({ data: { phone: '5511999999999' }, error: null }),
+        }
+        return chain
+      }
+
+      if (table === 'menu_categories') {
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => Promise.resolve({ data: [], error: null }),
+        }
+        return chain
+      }
+
       // conversations
-      return {
-        select: () => ({
-          eq: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: h.state.conv, error: null }),
-          }),
-        }),
+      const chain: any = {
+        select: () => chain,
+        eq: () => chain,
+        maybeSingle: () => Promise.resolve({ data: h.state.conv, error: null }),
         update: (payload: Record<string, unknown>) => {
           h.state.updatePayload = payload
           return { eq: () => Promise.resolve({ error: null }) }
         },
       }
+      return chain
     },
     rpc: (name: string, args: unknown) => {
       h.state.rpcCalls.push({ name, args })

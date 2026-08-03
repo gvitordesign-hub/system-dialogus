@@ -23,10 +23,10 @@ export async function GET() {
   }
 }
 
-// POST - Cria um novo item na base de conhecimento (Admin+)
+// POST - Cria um novo item na base de conhecimento (Agent+)
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('agent');
 
     const body = await request.json().catch(() => null);
     if (!body || !body.title || !body.content) {
@@ -34,6 +34,13 @@ export async function POST(request: Request) {
     }
 
     const { title, content } = body;
+
+    if (title.trim().length > 200) {
+      return NextResponse.json({ error: 'Title must be 200 characters or less' }, { status: 400 });
+    }
+    if (content.trim().length > 10000) {
+      return NextResponse.json({ error: 'Content must be 10,000 characters or less' }, { status: 400 });
+    }
 
     const { data: newItem, error } = await ctx.supabase
       .from('agent_knowledge')

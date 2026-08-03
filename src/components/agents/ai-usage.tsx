@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BarChart3, Bot, PencilLine } from 'lucide-react';
+import { BarChart3, Bot, DollarSign, PencilLine } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 import {
@@ -32,18 +32,20 @@ interface UsageResponse {
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
+    estimated_cost_usd?: number;
   };
   by_mode: {
-    auto_reply: { calls: number; tokens: number };
-    draft: { calls: number; tokens: number };
+    auto_reply: { calls: number; tokens: number; cost_usd?: number };
+    draft: { calls: number; tokens: number; cost_usd?: number };
   };
   by_model: {
     model: string;
     provider: string;
     calls: number;
     tokens: number;
+    cost_usd?: number;
   }[];
-  daily: { date: string; tokens: number; calls: number }[];
+  daily: { date: string; tokens: number; calls: number; cost_usd?: number }[];
 }
 
 const WINDOWS = [7, 30, 90] as const;
@@ -98,6 +100,8 @@ export function AiUsageCard() {
     data?.daily.map((d) => ({ day: format(parseISO(d.date), 'MMM d'), Tokens: d.tokens })) ??
     [];
   const hasSpend = (data?.totals.total_tokens ?? 0) > 0;
+  const costUsd = data?.totals.estimated_cost_usd ?? 0;
+  const costBrl = costUsd * 5.60; // Taxa de câmbio aproximada comercial
 
   return (
     <Card>
@@ -105,11 +109,10 @@ export function AiUsageCard() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
-              <BarChart3 className="h-4 w-4 text-primary" /> Token usage
+              <BarChart3 className="h-4 w-4 text-primary" /> Token & Cost usage
             </CardTitle>
             <CardDescription>
-              Tokens spent on your provider key by drafts and the auto-reply
-              bot. Counts only — no message content is stored here.
+              Tokens e estimativa financeira em USD/BRL consumidos pela atendente e rascunhos.
             </CardDescription>
           </div>
           <Select
@@ -122,7 +125,7 @@ export function AiUsageCard() {
             <SelectContent>
               {WINDOWS.map((w) => (
                 <SelectItem key={w} value={String(w)}>
-                  Last {w} days
+                  Últimos {w} dias
                 </SelectItem>
               ))}
             </SelectContent>
@@ -135,31 +138,32 @@ export function AiUsageCard() {
         ) : !hasSpend ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground">
             <BarChart3 className="h-8 w-8 opacity-40" />
-            <p>No AI usage in the last {data.window_days} days yet.</p>
+            <p>Nenhum uso de IA registrado nos últimos {data.window_days} dias.</p>
             <p className="text-xs">
-              This fills in as the assistant drafts and auto-replies.
+              As métricas serão preenchidas conforme a IA interagir com os clientes.
             </p>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label="Total tokens" value={formatCompactNumber(data.totals.total_tokens)} />
-              <Stat label="LLM calls" value={String(data.totals.calls)} />
+              <Stat label="Total de tokens" value={formatCompactNumber(data.totals.total_tokens)} />
+              <Stat label="Chamadas IA" value={String(data.totals.calls)} />
               <Stat
-                label="Auto-reply"
-                value={formatCompactNumber(data.by_mode.auto_reply.tokens)}
-                icon={Bot}
+                label="Custo estimado ($)"
+                value={`$${costUsd.toFixed(3)} USD`}
+                subValue={`~ R$ ${costBrl.toFixed(2)}`}
+                icon={DollarSign}
               />
               <Stat
-                label="Drafts"
-                value={formatCompactNumber(data.by_mode.draft.tokens)}
-                icon={PencilLine}
+                label="Auto-reply (Bot)"
+                value={formatCompactNumber(data.by_mode.auto_reply.tokens)}
+                icon={Bot}
               />
             </div>
 
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">
-                Tokens per day
+                Tokens por dia
               </p>
               <BarChart
                 data={chartData}
@@ -176,34 +180,37 @@ export function AiUsageCard() {
             {data.by_model.length > 0 && (
               <div>
                 <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  By model
+                  Uso por modelo
                 </p>
                 <ul className="divide-y divide-border rounded-md border border-border">
-                  {data.by_model.map((m) => (
-                    <li
-                      key={`${m.provider}:${m.model}`}
-                      className="flex items-center justify-between px-3 py-2 text-sm"
-                    >
-                      <span className="min-w-0 truncate">
-                        <span className="text-foreground">{m.model}</span>{' '}
-                        <span className="text-xs text-muted-foreground">
-                          ({m.provider})
+                  {data.by_model.map((m) => {
+                    const mCost = m.cost_usd ?? 0;
+                    return (
+                      <li
+                        key={`${m.provider}:${m.model}`}
+                        className="flex items-center justify-between px-3 py-2 text-sm"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span className="text-foreground font-medium">{m.model}</span>{' '}
+                          <span className="text-xs text-muted-foreground">
+                            ({m.provider})
+                          </span>
                         </span>
-                      </span>
-                      <span className="flex-shrink-0 tabular-nums text-muted-foreground">
-                        {formatCompactNumber(m.tokens)} tok · {m.calls}{' '}
-                        {m.calls === 1 ? 'call' : 'calls'}
-                      </span>
-                    </li>
-                  ))}
+                        <span className="flex-shrink-0 tabular-nums text-muted-foreground text-xs">
+                          {formatCompactNumber(m.tokens)} tok · {m.calls}{' '}
+                          {m.calls === 1 ? 'chamada' : 'chamadas'}{' '}
+                          {mCost > 0 && `· ~$${mCost.toFixed(3)}`}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
 
             {data.truncated && (
               <p className="text-xs text-muted-foreground">
-                Showing a partial window — usage is high enough that only the
-                most recent records are summarized here.
+                Exibindo janela parcial — o volume de chamadas é alto e os registros mais recentes foram resumidos.
               </p>
             )}
           </>
@@ -216,10 +223,12 @@ export function AiUsageCard() {
 function Stat({
   label,
   value,
+  subValue,
   icon: Icon,
 }: {
   label: string;
   value: string;
+  subValue?: string;
   icon?: typeof Bot;
 }) {
   return (
@@ -231,6 +240,9 @@ function Stat({
       <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
         {value}
       </p>
+      {subValue && (
+        <p className="text-xs text-muted-foreground font-normal">{subValue}</p>
+      )}
     </div>
   );
 }

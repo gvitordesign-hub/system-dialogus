@@ -274,6 +274,10 @@ export interface MessageReaction {
 export interface WhatsAppConfig {
   id: string;
   user_id: string;
+  provider?: 'meta' | 'waha';
+  waha_api_url?: string;
+  waha_session?: string;
+  waha_api_key?: string;
   phone_number_id: string;
   waba_id?: string;
   access_token: string;

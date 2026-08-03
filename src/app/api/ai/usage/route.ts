@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { daysAgoStart, lastNDayKeys, localDayKey } from '@/lib/dashboard/date-utils'
+import { estimateCostUsd } from '@/lib/ai/usage'
 
 // Rows are aggregated in-process over a bounded window. An active
 // account writes a handful of rows per conversation, so 30 days sits
@@ -18,6 +19,7 @@ interface UsageRow {
   prompt_tokens: number
   completion_tokens: number
   total_tokens: number
+  estimated_cost_usd?: number
 }
 
 /**
@@ -34,27 +36,17 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url)
     const rawDays = Number(url.searchParams.get('days'))
-    // Guard `>= 1`, not just `isFinite`: a missing/blank param is
-    // Number(null)/Number('') === 0, which is finite — without the lower
-    // bound the default would never apply and the window would collapse
-    // to a single day.
     const days =
       Number.isFinite(rawDays) && rawDays >= 1
         ? Math.min(90, Math.floor(rawDays))
         : DEFAULT_WINDOW_DAYS
 
-    // Align the query cutoff to the START of the oldest local day we'll
-    // chart (not a rolling `now - N*24h` instant). Otherwise rows in the
-    // oldest partial day would be counted in the totals but fall outside
-    // every daily bucket, so the chart's bars wouldn't sum to the
-    // headline total. Local-day boundaries match every other dashboard
-    // chart (see lib/dashboard/date-utils).
     const since = daysAgoStart(days - 1)
 
     const { data, error } = await supabase
       .from('ai_usage_log')
       .select(
-        'created_at, mode, provider, model, prompt_tokens, completion_tokens, total_tokens',
+        'created_at, mode, provider, model, prompt_tokens, completion_tokens, total_tokens, estimated_cost_usd',
       )
       .eq('account_id', accountId)
       .gte('created_at', since.toISOString())
@@ -77,23 +69,21 @@ export async function GET(request: Request) {
     let promptTokens = 0
     let completionTokens = 0
     let totalTokens = 0
+    let totalEstimatedCostUsd = 0
 
     // Per-mode + per-model tallies.
     const byMode = {
-      auto_reply: { calls: 0, tokens: 0 },
-      draft: { calls: 0, tokens: 0 },
+      auto_reply: { calls: 0, tokens: 0, cost_usd: 0 },
+      draft: { calls: 0, tokens: 0, cost_usd: 0 },
     }
     const modelMap = new Map<
       string,
-      { model: string; provider: string; calls: number; tokens: number }
+      { model: string; provider: string; calls: number; tokens: number; cost_usd: number }
     >()
 
-    // Zero-filled daily buckets so the chart shows quiet days as gaps,
-    // not missing points. Local-day keys, oldest → newest — the same
-    // helper every other dashboard chart uses, so day boundaries agree.
-    const daily = new Map<string, { date: string; tokens: number; calls: number }>()
+    const daily = new Map<string, { date: string; tokens: number; calls: number; cost_usd: number }>()
     for (const key of lastNDayKeys(days)) {
-      daily.set(key, { date: key, tokens: 0, calls: 0 })
+      daily.set(key, { date: key, tokens: 0, calls: 0, cost_usd: 0 })
     }
 
     for (const r of rows) {
@@ -101,22 +91,32 @@ export async function GET(request: Request) {
       completionTokens += r.completion_tokens
       totalTokens += r.total_tokens
 
-      // `mode` is DB-CHECK-constrained to these two values.
+      // Se a linha já possuir estimated_cost_usd salvo, usamos. Senão calculamos on-the-fly.
+      const rowCostUsd =
+        typeof r.estimated_cost_usd === 'number'
+          ? r.estimated_cost_usd
+          : estimateCostUsd(r.model, r.prompt_tokens, r.completion_tokens)
+
+      totalEstimatedCostUsd += rowCostUsd
+
       byMode[r.mode].calls += 1
       byMode[r.mode].tokens += r.total_tokens
+      byMode[r.mode].cost_usd += rowCostUsd
 
       const mk = `${r.provider}:${r.model}`
       const m =
         modelMap.get(mk) ??
-        { model: r.model, provider: r.provider, calls: 0, tokens: 0 }
+        { model: r.model, provider: r.provider, calls: 0, tokens: 0, cost_usd: 0 }
       m.calls += 1
       m.tokens += r.total_tokens
+      m.cost_usd += rowCostUsd
       modelMap.set(mk, m)
 
       const bucket = daily.get(localDayKey(r.created_at))
       if (bucket) {
         bucket.tokens += r.total_tokens
         bucket.calls += 1
+        bucket.cost_usd += rowCostUsd
       }
     }
 
@@ -130,6 +130,7 @@ export async function GET(request: Request) {
         prompt_tokens: promptTokens,
         completion_tokens: completionTokens,
         total_tokens: totalTokens,
+        estimated_cost_usd: totalEstimatedCostUsd,
       },
       by_mode: byMode,
       by_model: byModel,

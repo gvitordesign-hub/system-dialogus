@@ -29,6 +29,7 @@ import {
   sendInteractiveList,
   type MediaKind,
 } from '@/lib/whatsapp/meta-api';
+import { sendWahaTextMessage } from '@/lib/whatsapp/waha-api';
 import {
   validateInteractivePayload,
   interactivePayloadPreviewText,
@@ -331,6 +332,26 @@ export async function sendMessageToConversation(
   }
 
   const attempt = async (phone: string): Promise<string> => {
+    if (config.provider === 'waha' && config.waha_api_url) {
+      let decryptedWahaKey: string | undefined = undefined;
+      if (config.waha_api_key) {
+        try {
+          decryptedWahaKey = decrypt(config.waha_api_key);
+        } catch {
+          decryptedWahaKey = config.waha_api_key; // fallback para chaves legadas não encriptadas
+        }
+      }
+
+      const wahaRes = await sendWahaTextMessage({
+        apiUrl: config.waha_api_url,
+        session: config.waha_session || 'default',
+        apiKey: decryptedWahaKey,
+        phone,
+        text: contentText || '',
+      });
+      return wahaRes.id || `waha-${Date.now()}`;
+    }
+
     if (messageType === 'template') {
       const result = await sendTemplateMessage({
         phoneNumberId: config.phone_number_id,

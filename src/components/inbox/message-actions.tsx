@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CornerUpLeft, Copy, SmilePlus } from "lucide-react";
+import { CornerUpLeft, Copy, SmilePlus, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AddToKnowledgeModal } from "./add-to-knowledge-modal";
 import {
   Popover,
   PopoverContent,
@@ -41,6 +42,7 @@ export function MessageActions({
   // interacts elsewhere.
   const [touchOpen, setTouchOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [knowledgeModalOpen, setKnowledgeModalOpen] = useState(false);
 
   const isAgent =
     message.sender_type === "agent" || message.sender_type === "bot";
@@ -144,8 +146,27 @@ export function MessageActions({
         >
           <Copy className="h-3.5 w-3.5" />
         </button>
+        {message.content_text && (
+          <button
+            type="button"
+            onClick={() => {
+              setKnowledgeModalOpen(true);
+              setTouchOpen(false);
+            }}
+            className="flex h-5 w-5 items-center justify-center rounded-full text-popover-foreground hover:bg-muted hover:text-primary"
+            title="Salvar na IA"
+            aria-label="Salvar na IA"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       </div>
+      <AddToKnowledgeModal
+        open={knowledgeModalOpen}
+        onOpenChange={setKnowledgeModalOpen}
+        defaultContent={message.content_text ?? ""}
+      />
     </div>
   );
 }

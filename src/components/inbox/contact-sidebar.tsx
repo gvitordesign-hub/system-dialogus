@@ -15,6 +15,8 @@ import {
   DollarSign,
   StickyNote,
   Plus,
+  Bot,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -204,6 +206,31 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                   </span>
                 ))
               )}
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="my-4 border-t border-border" />
+
+          {/* AI Diagnostic */}
+          <div>
+            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <Bot className="h-3.5 w-3.5 text-primary" />
+              Diagnóstico do Agente IA
+            </div>
+            <div className="mt-2 rounded-lg bg-muted/60 p-3 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Motor RAG:</span>
+                <span className="font-semibold text-emerald-500 flex items-center gap-1">
+                  <Sparkles className="h-3 w-3" /> Ativo
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Comandos Suportados:</span>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  [[CREATE_ORDER]], [[HANDOFF]]
+                </span>
+              </div>
             </div>
           </div>
 
